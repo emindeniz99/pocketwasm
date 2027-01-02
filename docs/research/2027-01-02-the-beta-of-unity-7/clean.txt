@@ -1,0 +1,247 @@
+Unity 7000.0.0b2, .NET 10.0.10, Android OS 14 / API-34
+clean new byte[n], length 200: 0 of 20000
+clean new char[n], length 100: 0 of 20000
+clean new int[n], length 50: 0 of 20000
+clean new long[n], length 25: 0 of 20000
+clean new double[n], length 25: 0 of 20000
+clean new struct[n], length 12: 0 of 20000
+clean new object[n], length 25: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 200: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 200: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 100: 19995 of 20000, up to 100 places
+clean "".PadLeft(n, '\0'), length 100: 0 of 20000
+clean StringBuilder.Append('\0', n), length 100: 0 of 20000
+clean StringBuilder.Length = n, length 100: 0 of 20000
+clean new string(new char[n]), length 100: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 100: 19588 of 20000, up to 100 places
+clean new byte[n], length 4096: 0 of 20000
+clean new char[n], length 2048: 0 of 20000
+clean new int[n], length 1024: 0 of 20000
+clean new long[n], length 512: 0 of 20000
+clean new double[n], length 512: 0 of 20000
+clean new struct[n], length 256: 0 of 20000
+clean new object[n], length 512: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 4096: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 4096: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 2048: 19735 of 20000, up to 2046 places
+clean "".PadLeft(n, '\0'), length 2048: 0 of 20000
+clean StringBuilder.Append('\0', n), length 2048: 0 of 20000
+clean StringBuilder.Length = n, length 2048: 0 of 20000
+clean new string(new char[n]), length 2048: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 2048: 19969 of 20000, up to 2046 places
+clean new byte[n], length 65536: 0 of 4000
+clean new char[n], length 32768: 0 of 4000
+clean new int[n], length 16384: 0 of 4000
+clean new long[n], length 8192: 0 of 4000
+clean new double[n], length 8192: 0 of 4000
+clean new struct[n], length 4096: 0 of 4000
+clean new object[n], length 8192: 0 of 4000
+clean new int[k][], each new int[16384], length 1: 0 of 400
+clean Array.Resize from a full half, length 65536: 0 of 4000
+clean new MemoryStream(), SetLength(n), length 65536: 0 of 4000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 32768: 4000 of 4000, up to 32766 places
+clean "".PadLeft(n, '\0'), length 32768: 0 of 4000
+clean StringBuilder.Append('\0', n), length 32768: 0 of 4000
+clean StringBuilder.Length = n, length 32768: 0 of 4000
+clean new string(new char[n]), length 32768: 0 of 4000
+NOT CLEAN string.Create that writes nothing, length 32768: 3997 of 4000, up to 32766 places
+clean new byte[n], length 1048576: 0 of 400
+clean new char[n], length 524288: 0 of 400
+clean new int[n], length 262144: 0 of 400
+clean new long[n], length 131072: 0 of 400
+clean new double[n], length 131072: 0 of 400
+clean new struct[n], length 65536: 0 of 400
+clean new object[n], length 131072: 0 of 400
+clean new int[k][], each new int[16384], length 16: 0 of 400
+clean Array.Resize from a full half, length 1048576: 0 of 400
+clean new MemoryStream(), SetLength(n), length 1048576: 0 of 400
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 524288: 400 of 400, up to 524286 places
+clean "".PadLeft(n, '\0'), length 524288: 0 of 400
+clean StringBuilder.Append('\0', n), length 524288: 0 of 400
+clean StringBuilder.Length = n, length 524288: 0 of 400
+clean new string(new char[n]), length 524288: 0 of 400
+NOT CLEAN string.Create that writes nothing, length 524288: 350 of 400, up to 524286 places
+clean new byte[n], length 16777216: 0 of 60
+clean new char[n], length 8388608: 0 of 60
+clean new int[n], length 4194304: 0 of 60
+clean new long[n], length 2097152: 0 of 60
+clean new double[n], length 2097152: 0 of 60
+clean new struct[n], length 1048576: 0 of 60
+clean new object[n], length 2097152: 0 of 60
+clean new int[k][], each new int[16384], length 256: 0 of 60
+clean Array.Resize from a full half, length 16777216: 0 of 60
+clean new MemoryStream(), SetLength(n), length 16777216: 0 of 60
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 8388608: 60 of 60, up to 8388606 places
+clean "".PadLeft(n, '\0'), length 8388608: 0 of 60
+clean StringBuilder.Append('\0', n), length 8388608: 0 of 60
+clean StringBuilder.Length = n, length 8388608: 0 of 60
+clean new string(new char[n]), length 8388608: 0 of 60
+NOT CLEAN string.Create that writes nothing, length 8388608: 56 of 60, up to 8388606 places
+new string('\0', 60) as letters: CLEAN clean new string(new char[n]), length 8388608: 0 of 60
+END
+
+Unity 7000.0.0b2, .NET 10.0.10, iPadOS 27.2.1
+clean new byte[n], length 200: 0 of 20000
+clean new char[n], length 100: 0 of 20000
+clean new int[n], length 50: 0 of 20000
+clean new long[n], length 25: 0 of 20000
+clean new double[n], length 25: 0 of 20000
+clean new struct[n], length 12: 0 of 20000
+clean new object[n], length 25: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 200: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 200: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 100: 19973 of 20000, up to 100 places
+clean "".PadLeft(n, '\0'), length 100: 0 of 20000
+clean StringBuilder.Append('\0', n), length 100: 0 of 20000
+clean StringBuilder.Length = n, length 100: 0 of 20000
+clean new string(new char[n]), length 100: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 100: 19687 of 20000, up to 100 places
+clean new byte[n], length 4096: 0 of 20000
+clean new char[n], length 2048: 0 of 20000
+clean new int[n], length 1024: 0 of 20000
+clean new long[n], length 512: 0 of 20000
+clean new double[n], length 512: 0 of 20000
+clean new struct[n], length 256: 0 of 20000
+clean new object[n], length 512: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 4096: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 4096: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 2048: 19449 of 20000, up to 2046 places
+clean "".PadLeft(n, '\0'), length 2048: 0 of 20000
+clean StringBuilder.Append('\0', n), length 2048: 0 of 20000
+clean StringBuilder.Length = n, length 2048: 0 of 20000
+clean new string(new char[n]), length 2048: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 2048: 19356 of 20000, up to 2046 places
+clean new byte[n], length 65536: 0 of 4000
+clean new char[n], length 32768: 0 of 4000
+clean new int[n], length 16384: 0 of 4000
+clean new long[n], length 8192: 0 of 4000
+clean new double[n], length 8192: 0 of 4000
+clean new struct[n], length 4096: 0 of 4000
+clean new object[n], length 8192: 0 of 4000
+clean new int[k][], each new int[16384], length 1: 0 of 400
+clean Array.Resize from a full half, length 65536: 0 of 4000
+clean new MemoryStream(), SetLength(n), length 65536: 0 of 4000
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 32768: 4000 of 4000, up to 32766 places
+clean "".PadLeft(n, '\0'), length 32768: 0 of 4000
+clean StringBuilder.Append('\0', n), length 32768: 0 of 4000
+clean StringBuilder.Length = n, length 32768: 0 of 4000
+clean new string(new char[n]), length 32768: 0 of 4000
+NOT CLEAN string.Create that writes nothing, length 32768: 3990 of 4000, up to 32766 places
+clean new byte[n], length 1048576: 0 of 400
+clean new char[n], length 524288: 0 of 400
+clean new int[n], length 262144: 0 of 400
+clean new long[n], length 131072: 0 of 400
+clean new double[n], length 131072: 0 of 400
+clean new struct[n], length 65536: 0 of 400
+clean new object[n], length 131072: 0 of 400
+clean new int[k][], each new int[16384], length 16: 0 of 400
+clean Array.Resize from a full half, length 1048576: 0 of 400
+clean new MemoryStream(), SetLength(n), length 1048576: 0 of 400
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 524288: 399 of 400, up to 524286 places
+clean "".PadLeft(n, '\0'), length 524288: 0 of 400
+clean StringBuilder.Append('\0', n), length 524288: 0 of 400
+clean StringBuilder.Length = n, length 524288: 0 of 400
+clean new string(new char[n]), length 524288: 0 of 400
+NOT CLEAN string.Create that writes nothing, length 524288: 399 of 400, up to 524286 places
+clean new byte[n], length 16777216: 0 of 60
+clean new char[n], length 8388608: 0 of 60
+clean new int[n], length 4194304: 0 of 60
+clean new long[n], length 2097152: 0 of 60
+clean new double[n], length 2097152: 0 of 60
+clean new struct[n], length 1048576: 0 of 60
+clean new object[n], length 2097152: 0 of 60
+clean new int[k][], each new int[16384], length 256: 0 of 60
+clean Array.Resize from a full half, length 16777216: 0 of 60
+clean new MemoryStream(), SetLength(n), length 16777216: 0 of 60
+clean stackalloc byte[200], length 200: 0 of 1000
+NOT CLEAN new string('\0', n), length 8388608: 60 of 60, up to 8388606 places
+clean "".PadLeft(n, '\0'), length 8388608: 0 of 60
+clean StringBuilder.Append('\0', n), length 8388608: 0 of 60
+clean StringBuilder.Length = n, length 8388608: 0 of 60
+clean new string(new char[n]), length 8388608: 0 of 60
+NOT CLEAN string.Create that writes nothing, length 8388608: 59 of 60, up to 8388606 places
+new string('\0', 60) as letters: CLEAN clean new string(new char[n]), length 8388608: 0 of 60
+END
+
+Unity 6000.7.1f1, .NET 4.0.30319.17020, Android OS 14 / API-34
+clean new byte[n], length 200: 0 of 20000
+clean new char[n], length 100: 0 of 20000
+clean new int[n], length 50: 0 of 20000
+clean new long[n], length 25: 0 of 20000
+clean new double[n], length 25: 0 of 20000
+clean new struct[n], length 12: 0 of 20000
+clean new object[n], length 25: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 200: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 200: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+clean new string('\0', n), length 100: 0 of 20000
+clean "".PadLeft(n, '\0'), length 100: 0 of 20000
+clean StringBuilder.Append('\0', n), length 100: 0 of 20000
+clean StringBuilder.Length = n, length 100: 0 of 20000
+clean new string(new char[n]), length 100: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 100: 19758 of 20000, up to 100 places
+clean new byte[n], length 4096: 0 of 20000
+clean new char[n], length 2048: 0 of 20000
+clean new int[n], length 1024: 0 of 20000
+clean new long[n], length 512: 0 of 20000
+clean new double[n], length 512: 0 of 20000
+clean new struct[n], length 256: 0 of 20000
+clean new object[n], length 512: 0 of 20000
+clean new int[k][], each new int[16384], length 0: 0 of 4
+clean Array.Resize from a full half, length 4096: 0 of 20000
+clean new MemoryStream(), SetLength(n), length 4096: 0 of 20000
+clean stackalloc byte[200], length 200: 0 of 1000
+clean new string('\0', n), length 2048: 0 of 20000
+clean "".PadLeft(n, '\0'), length 2048: 0 of 20000
+clean StringBuilder.Append('\0', n), length 2048: 0 of 20000
+clean StringBuilder.Length = n, length 2048: 0 of 20000
+clean new string(new char[n]), length 2048: 0 of 20000
+NOT CLEAN string.Create that writes nothing, length 2048: 19982 of 20000, up to 2046 places
+clean new byte[n], length 65536: 0 of 4000
+clean new char[n], length 32768: 0 of 4000
+clean new int[n], length 16384: 0 of 4000
+clean new long[n], length 8192: 0 of 4000
+clean new double[n], length 8192: 0 of 4000
+clean new struct[n], length 4096: 0 of 4000
+clean new object[n], length 8192: 0 of 4000
+clean new int[k][], each new int[16384], length 1: 0 of 400
+clean Array.Resize from a full half, length 65536: 0 of 4000
+clean new MemoryStream(), SetLength(n), length 65536: 0 of 4000
+clean stackalloc byte[200], length 200: 0 of 1000
+clean new string('\0', n), length 32768: 0 of 4000
+clean "".PadLeft(n, '\0'), length 32768: 0 of 4000
+clean StringBuilder.Append('\0', n), length 32768: 0 of 4000
+clean StringBuilder.Length = n, length 32768: 0 of 4000
+clean new string(new char[n]), length 32768: 0 of 4000
+NOT CLEAN string.Create that writes nothing, length 32768: 3997 of 4000, up to 32766 places
+clean new byte[n], length 1048576: 0 of 400
+clean new char[n], length 524288: 0 of 400
+clean new int[n], length 262144: 0 of 400
+clean new long[n], length 131072: 0 of 400
+clean new double[n], length 131072: 0 of 400
+clean new struct[n], length 65536: 0 of 400
+clean new object[n], length 131072: 0 of 400
+clean new int[k][], each new int[16384], length 16: 0 of 400
+clean Array.Resize from a full half, length 1048576: 0 of 400
+clean new MemoryStream(), SetLength(n), length 1048576: 0 of 400
+clean stackalloc byte[200], length 200: 0 of 1000
+clean new string('\0', n), length 524288: 0 of 400
+clean "".PadLeft(n, '\0'), length 524288: 0 of 400
+clean StringBuilder.Append('\0', n), length 524288: 0 of 400
+clean StringBuilder.Length = n, length 524288: 0 of 400
+clean new string(new char[n]), length 524288: 0 of 400
+

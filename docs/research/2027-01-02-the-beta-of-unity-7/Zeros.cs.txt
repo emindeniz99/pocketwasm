@@ -1,0 +1,17 @@
+// The smallest program that shows it: a release build with IL2CPP, Unity 7000.0.0b2, Android or iOS. It should say "0 of 200".
+using UnityEngine;
+
+public sealed class Zeros : MonoBehaviour
+{
+    void Start()
+    {
+        for (int i = 0; i < 1000; i++)
+            new string('x', 200).ToUpperInvariant();
+        System.GC.Collect();
+        string zeros = new string('\0', 200);
+        int wrong = 0;
+        foreach (char c in zeros)
+            wrong += c != '\0' ? 1 : 0;
+        Debug.Log(wrong + " of 200 letters are not zero");
+    }
+}

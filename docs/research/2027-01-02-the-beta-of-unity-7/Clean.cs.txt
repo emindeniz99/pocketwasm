@@ -1,0 +1,72 @@
+// Is new memory of .NET clean? Fills and drops arrays and texts, and looks at new ones of the same size. No PocketWasm here.
+using System;
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+public sealed class Clean : MonoBehaviour
+{
+    struct Two { public int A; public long B; }
+
+    string report;
+    static object keep;
+
+    [RuntimeInitializeOnLoadMethod]
+    static void Begin() => new GameObject("Clean").AddComponent<Clean>();
+
+    void Say(string s) { File.AppendAllText(report, s + "\n"); Debug.Log("CLEAN " + s); }
+
+    // Each of make() is looked at before it is filled, so from the second one on it can have the memory of one before.
+    void Try<T>(string what, int length, int times, Func<int, T> make, Func<T, int> dirty, Action<T> fill)
+    {
+        int bad = 0, most = 0;
+        for (int i = 0; i < times; i++)
+        {
+            T one = make(length);
+            int n = dirty(one);
+            if (n > 0) { bad++; most = Math.Max(most, n); }
+            fill(one);
+            keep = i % 7 == 0 ? (object)one : keep;
+            if (i % (times / 4) == times / 4 - 1) { keep = null; one = default; GC.Collect(); GC.WaitForPendingFinalizers(); }
+        }
+        keep = null;
+        Say((bad > 0 ? "NOT CLEAN " : "clean ") + what + ", length " + length + ": " + bad + " of " + times + (bad > 0 ? ", up to " + most + " places" : ""));
+    }
+
+    static int Count<T>(T[] a, Func<T, bool> isZero) { int n = 0; foreach (T x in a) if (!isZero(x)) n++; return n; }
+
+    static int Letters(string s) { int n = 0; foreach (char c in s) if (c != '\0') n++; return n; }
+
+    IEnumerator Start()
+    {
+        report = Application.persistentDataPath + "/pair.txt"; File.Delete(report);
+        Say("Unity " + Application.unityVersion + ", .NET " + Environment.Version + ", " + SystemInfo.operatingSystem);
+        yield return null;
+        foreach (int bytes in new[] { 200, 4096, 65536, 1 << 20, 16 << 20 })
+        {
+            int times = bytes <= 4096 ? 20000 : bytes <= 65536 ? 4000 : bytes <= 1 << 20 ? 400 : 60;
+            Try("new byte[n]", bytes, times, n => new byte[n], a => Count(a, x => x == 0), a => Array.Fill(a, (byte)0xAB)); yield return null;
+            Try("new char[n]", bytes / 2, times, n => new char[n], a => Count(a, x => x == 0), a => Array.Fill(a, 'x')); yield return null;
+            Try("new int[n]", bytes / 4, times, n => new int[n], a => Count(a, x => x == 0), a => Array.Fill(a, -1)); yield return null;
+            Try("new long[n]", bytes / 8, times, n => new long[n], a => Count(a, x => x == 0), a => Array.Fill(a, -1L)); yield return null;
+            Try("new double[n]", bytes / 8, times, n => new double[n], a => Count(a, x => BitConverter.DoubleToInt64Bits(x) == 0), a => Array.Fill(a, 1.5)); yield return null;
+            Try("new struct[n]", bytes / 16, times, n => new Two[n], a => Count(a, x => x.A == 0 && x.B == 0), a => Array.Fill(a, new Two { A = -1, B = -1 })); yield return null;
+            Try("new object[n]", bytes / 8, times, n => new object[n], a => Count(a, x => x == null), a => Array.Fill(a, "text")); yield return null;
+            Try("new int[k][], each new int[16384]", bytes >> 16, bytes < 65536 ? 4 : Math.Min(times, 400), n => { var a = new int[n][]; for (int i = 0; i < n; i++) a[i] = new int[16384]; return a; }, a => { int d = 0; foreach (int[] x in a) d += Count(x, y => y == 0); return d; }, a => { foreach (int[] x in a) Array.Fill(x, -1); }); yield return null;
+            Try("Array.Resize from a full half", bytes, times, n => { var a = new byte[n / 2]; Array.Fill(a, (byte)0xAB); Array.Resize(ref a, n); return a; }, a => { int d = 0; for (int i = a.Length / 2; i < a.Length; i++) if (a[i] != 0) d++; return d; }, a => Array.Fill(a, (byte)0xCD)); yield return null;
+            Try("new MemoryStream(), SetLength(n)", bytes, times, n => { var m = new MemoryStream(); m.Write(new byte[] { 1 }, 0, 1); m.SetLength(n); return m; }, m => Count(m.ToArray(), x => x == 0) - 1, m => Array.Fill(m.GetBuffer(), (byte)0xAB)); yield return null;
+            Try("stackalloc byte[200]", 200, 1000, n => { Span<byte> s = stackalloc byte[200]; var a = s.ToArray(); s.Fill(0xAB); return a; }, a => Count(a, x => x == 0), a => { }); yield return null;
+            Try("new string('\\0', n)", bytes / 2, times, n => new string('\0', n), Letters, s => keep = new string('x', s.Length)); yield return null;
+            Try("\"\".PadLeft(n, '\\0')", bytes / 2, times, n => "".PadLeft(n, '\0'), Letters, s => keep = new string('x', s.Length)); yield return null;
+            Try("StringBuilder.Append('\\0', n)", bytes / 2, times, n => new StringBuilder().Append('\0', n).ToString(), Letters, s => keep = new string('x', s.Length)); yield return null;
+            Try("StringBuilder.Length = n", bytes / 2, times, n => new StringBuilder { Length = n }.ToString(), Letters, s => keep = new string('x', s.Length)); yield return null;
+            Try("new string(new char[n])", bytes / 2, times, n => new string(new char[n]), Letters, s => keep = new string('x', s.Length)); yield return null;
+            Try("string.Create that writes nothing", bytes / 2, times, n => string.Create(n, 0, (s, x) => { }), Letters, s => keep = new string('x', s.Length)); yield return null;
+        }
+        string old = new string('\0', 60);
+        var shown = new StringBuilder(); foreach (char c in old) shown.Append(c >= ' ' && c < 127 ? c : '.');
+        Say("new string('\\0', 60) as letters: " + shown);
+        Say("END");
+    }
+}
