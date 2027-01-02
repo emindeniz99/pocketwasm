@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# run.sh: the small tries of the fifth look. REPO is a clone of pocketwasm; needs the SDK of .NET 10 and wasm-tools. A minute.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; repo="${REPO:-$here/../repo}"; out="${OUT:-$here/out}"; mkdir -p "$out/modules" "$out/run"
+m() { wasm-tools parse -o "$out/modules/$1.wasm" -; }
+# A shop that would like to look at its server now and then, and to wait for it in price().
+m time <<'M'
+(module (import "app" "sleep" (func $sleep (param i64))) (import "app" "time" (func $time (param i32) (result i64)))
+  (global $ticks (mut i32) (i32.const 0))
+  (func (export "start"))
+  (func (export "tick") (global.set $ticks (i32.add (global.get $ticks) (i32.const 1))))
+  (func (export "ticks") (result i32) (global.get $ticks))
+  (func (export "price") (param i32) (result i32) (local $t i64)
+    (local.set $t (call $time (i32.const 1)))
+    (call $sleep (i64.const 1000000000))
+    (i32.wrap_i64 (i64.div_u (i64.sub (call $time (i32.const 1)) (local.get $t)) (i64.const 1000000)))))
+M
+m noframe <<< '(module (func (export "start")))'
+# The first argument and the first variable of the environment, as getenv reads them.
+m facts <<'M'
+(module (import "app" "text" (func $text (param i32 i32 i32 i32) (result i32))) (memory 1)
+  (func (export "argument") (result i32) (call $text (i32.const 0) (i32.const 0) (i32.const 1024) (i32.const 1000)))
+  (func (export "variable") (result i32) (call $text (i32.const 1) (i32.const 0) (i32.const 1024) (i32.const 1000))))
+M
+# Work without an end in sight, which asks the game something now and then.
+m work <<'M'
+(module (import "game" "gold" (func $gold (param i32) (result i32)))
+  (func (export "work") (param $n i64) (result i64) (local $i i64) (local $s i64)
+    (loop $more
+      (local.set $s (i64.add (local.get $s) (local.get $i)))
+      (if (i64.eqz (i64.and (local.get $i) (i64.const 16777215))) (then (local.set $s (i64.add (local.get $s) (i64.extend_i32_u (call $gold (i32.wrap_i64 (i64.shr_u (local.get $i) (i64.const 20)))))))))
+      (br_if $more (i64.lt_u (local.tee $i (i64.add (local.get $i) (i64.const 1))) (local.get $n))))
+    (local.get $s)))
+M
+tiny="$(python3 "$repo/unity/parts.py" tiny)"
+dotnet build "$here/Fifth" "-p:REPO=$repo" "-p:DefineConstants=UNITY_5_3_OR_NEWER%3BUNITY_2022_3_OR_NEWER%3B${tiny//;/%3B}" -c Release -v q -nologo -clp:NoSummary -o "$out/bin" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+cd "$out/run" && dotnet "$out/bin/fifth.dll" "$out/modules"

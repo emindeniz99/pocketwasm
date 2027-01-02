@@ -1,0 +1,21 @@
+1. a plugin that wants time of its own
+  200 frames, no Frame Function in the app: the plugin ran 0 times by itself
+  price() wants to wait a second for its server: it waited 0 ms
+  with Frame Function = tick in the app: 208 times
+  ERROR WebAssembly: noframe.wasm: could not call tick: Unlinkable: the module exports no function tick. See Module.ExportNames
+  a plugin without that export, in the app that names it: WebAssembly: noframe.wasm: could not call tick: Unlinkable: the module exports no function tick. See Module.ExportNames
+2. what the phone says of itself
+  app.text(1, 0), the first variable of the environment: -1 (-1: there is none)
+  app.text(0, 0), the first argument: 10 letters
+  a field of the component for the game's C# to set them: none
+  the words of this phone for the plan: 0.1.0 lower pause stacks-1 join app files http app-2.1 other
+  the report of a failure would say: motorola moto g play, Android OS 14
+  a line of the plan for Android 14 alone: this phone lacks "android-14"
+  PartOf(player 0) = 14 of 0 to 99
+  PartOf(player 1) = 6 of 0 to 99
+  PartOf(player 2) = 35 of 0 to 99
+  PartOf(player 3) = 0 of 0 to 99
+3. a long call that asks the game eight times
+  in one go, and the game stands still: 1389 ms
+  with Begin, 2 ms of each frame: 649 frames. At 60 frames a second 10.8 s, at 30 21.6 s, at 120 5.4 s
+  on another thread, with the core's public functions: 1230 ms, 76 frames of the game went on, the longest took 1.3 ms of them, 8 answers of the game on its own thread, result the same. It was 500 million steps

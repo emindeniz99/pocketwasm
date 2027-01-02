@@ -4,7 +4,7 @@
 
 **Nothing is missing in the core. Three small things are missing around it, and one large door is closed.** The three are in the component of Unity and in the kit for a live game, which are in the app as the engine is. The fourth look found its gaps with one question: what does a game get that has the component and the kit alone? The same question found these.
 
-Nothing is built. The links are written for `docs/research`. The tries lie in [try](try) beside this page, and [run.sh](try/run.sh) plays them in a minute: .NET 10 on x64, the component and the kit with the defines of *Tiny*, on [the stand-in for Unity](../../unity/Check/UnityStub.cs). **Nothing ran in Unity or on a phone, and no size was measured:** each cost is a guess beside a number of [sizes.md](../sizes.md), and that page says itself that a line is good to about 3 KB.
+Nothing is built. The tries lie [beside this page](2027-01-02-the-fifth-look/Program.cs.txt), and [a script](2027-01-02-the-fifth-look/run.sh.txt) played them in a minute: .NET 10 on x64, the component and the kit with the defines of *Tiny*, on [the stand-in for Unity](../../unity/Check/UnityStub.cs). **Nothing ran in Unity or on a phone, and no size was measured:** each cost is a guess beside a number of [sizes.md](../sizes.md), and that page says itself that a line is good to about 3 KB.
 
 | | What an app of today can never do | Closes it | My advice |
 |---|---|---|---|
@@ -157,4 +157,4 @@ No code, and no download brings them:
 try/run.sh      # REPO=a clone of pocketwasm, the SDK of .NET 10, wasm-tools. A minute
 ```
 
-It ran on 2027-01-02 on x64, and [out.txt](try/out.txt) has what it said.
+It ran on 2027-01-02 on x64, and [out.txt](2027-01-02-the-fifth-look/out.txt) has what it said.
