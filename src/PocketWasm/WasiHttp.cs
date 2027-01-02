@@ -248,6 +248,8 @@ namespace PocketWasm
             ComponentImports functions = new ComponentImports()
                 .Add("app:services/raw", all, "app")
                 .Add("app:services/async-raw", all, "app")
+                .Add("app:services/sockets", all, "sockets")
+                .Add("app:services/async-sockets", all, "sockets")
                 .Add("app:services/http", all, "http")
                 .Add("app:services/async-http", all, "http");
             imports = imports ?? new ComponentImports();
