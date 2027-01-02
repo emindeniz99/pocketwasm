@@ -20,7 +20,7 @@ With 6000.7 both devices then had 643 of 643 checks right, and the Rust program 
 
 | Where | What happens | What to do |
 |---|---|---|
-| each version on both | the status and the headers come with the first byte of the body, 1.5 seconds late when the server waits that long | the server writes a line at once, such as `: hello` |
+| each version on both | the status and the headers come only with the first byte of the body | the server writes a line at once, such as `: hello` |
 | iPad with 6000.3 | small pieces are held back until the end, without a `Content-Type` and with `text/plain`. At once with `text/event-stream`, `application/json`, `application/x-ndjson`, `application/octet-stream`, `text/html`, or with `X-Content-Type-Options: nosniff` | the server says what it sends |
 | Unity 6 on Android, from 6000.7 on iOS too | while an answer stays open, other requests to the same server go one after the other, over HTTP/1.1 | HTTP/2, or a line of C#: [two requests in one frame](2027-01-02-two-requests-in-one-frame.md) |
 
@@ -37,4 +37,4 @@ An answer that says nothing for 70 seconds stayed open on both, and the first li
 ## What we take from it
 
 - A stand-in for Unity cannot show what Unity and the system do. Each part that talks to the system runs on both devices before it counts as done.
-- A test that says "wrong" without its number costs a day. The two checks that only said yes or no print what came now.
+- A test that says "wrong" without its number costs one more round on the phone. The two checks that only said yes or no print what came now.
