@@ -1,0 +1,85 @@
+// Writes into a connection that the other side has closed. That has to be an exception of C#. No PocketWasm here.
+using System;
+using System.Collections;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using UnityEngine;
+
+public sealed class Closed : MonoBehaviour
+{
+    string report;
+
+    [RuntimeInitializeOnLoadMethod]
+    static void Begin() => new GameObject("Closed").AddComponent<Closed>();
+
+    void Say(string s)
+    {
+        File.AppendAllText(report, s + "\n");
+        Debug.Log("CLOSED " + s);
+    }
+
+    // How many writes went before the exception.
+    static string Write(bool withOption)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using (var client = new TcpClient())
+        {
+            client.Connect(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+#if UNITY_7000_0_OR_NEWER
+            // SO_NOSIGCLOSED of Apple's systems.
+            if (withOption)
+                client.Client.SetRawSocketOption(0xffff, 0x1022, BitConverter.GetBytes(1));
+#endif
+            TcpClient other = listener.AcceptTcpClient();
+            other.Client.LingerState = new LingerOption(true, 0);
+            other.Close();
+            listener.Stop();
+            Thread.Sleep(100);
+            for (int i = 0; i < 20; i++)
+                try
+                {
+                    client.Client.Send(new byte[10]);
+                    Thread.Sleep(20);
+                }
+                catch (SocketException e)
+                {
+                    // The second one after the error is the one that a signal is for.
+                    try
+                    {
+                        client.Client.Send(new byte[10]);
+                    }
+                    catch (SocketException f)
+                    {
+                        return "exceptions, as it should be: " + e.SocketErrorCode + ", then " + f.SocketErrorCode;
+                    }
+                }
+            return "no exception";
+        }
+    }
+
+    IEnumerator Start()
+    {
+        report = Application.persistentDataPath + "/closed.txt";
+        if (!File.Exists(report))
+            Say("Unity " + Application.unityVersion + ", " + SystemInfo.operatingSystem);
+        string had = File.ReadAllText(report);
+        yield return null;
+        foreach (bool option in new[] { true, false })
+        {
+            string what = option ? "with SO_NOSIGPIPE" : "plain";
+            if (had.Contains("begin " + what))
+            {
+                if (!had.Contains("end " + what))
+                    Say("end " + what + ": THE APP ENDED");
+                continue;
+            }
+            Say("begin " + what);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Say("end " + what + ": " + Write(option));
+        }
+        Say("END");
+    }
+}
