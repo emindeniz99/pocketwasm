@@ -8,6 +8,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A write that did not wait](2027-01-02-a-write-that-did-not-wait.md)
 - [Joining in every app: what was looked at](2027-01-02-joining-in-every-app.md)
 - [The beta of Unity 7: what works and what does not](2027-01-02-the-beta-of-unity-7.md)
+- [A fifth look at what cannot come later](2027-01-02-the-fifth-look.md)
 - [The trial without a hand: what GitHub's machines and rented phones could do](2027-01-02-the-trial-without-a-hand.md)
 - [Two requests in one frame: the second one waits](2027-01-02-two-requests-in-one-frame.md)
 - [What no download brings](2027-01-02-what-no-download-brings.md)
