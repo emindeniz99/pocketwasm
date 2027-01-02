@@ -112,6 +112,8 @@ Results, errors and questions that wait are the same ([measured](research/2026-1
 - writes code for itself with `Joiner`, uses `Stacks`, or was made by [tools/lower](../tools/lower/README.md): its collector has to see the variables of all functions;
 - is too large for the browser, more than 8 MB in Chrome, or uses something that the browser does not know.
 
+So joining works in a WebGL game as on a phone, and a plugin that joins others stays with the interpreter, together with what it joins. What it makes there runs as fast as any interpreted module, and not as the browser's own.
+
 An instance in the browser cannot be saved, so `ScriptHost.Checkpoint` is an error there, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
 
 ## Why nothing runs without a counter

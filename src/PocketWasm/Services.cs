@@ -62,7 +62,7 @@ namespace PocketWasm
                 return 0;
             });
             // What a later plugin asks for, and this app has not.
-            imports.AddUnknown("app").AddUnknown("http").AddUnknown("sockets");
+            imports.AddUnknown("app").AddUnknown("http").AddUnknown("sockets").AddUnknown("wasm");
             More?.Invoke(this, imports);
             return imports;
         }

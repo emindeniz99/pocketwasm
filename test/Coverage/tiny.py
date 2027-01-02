@@ -68,7 +68,7 @@ def make(to, ticks):
 make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
-PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
+PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/JoinDoor.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
             "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/PocketWasm/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"],
             # With modules of tools/lower.
             "lower": ["Lower/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "switching": ["Stacks/Program.cs", "Stacks/Official.cs"]}

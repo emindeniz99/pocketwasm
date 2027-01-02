@@ -319,6 +319,15 @@ static class Program
             "the words of this app: " + Module.Parts
         );
         Same(
+            Array.IndexOf(parts, "join") > 0,
+#if WASM_NO_JOIN
+            false,
+#else
+            true,
+#endif
+            "the words of this app: " + Module.Parts
+        );
+        Same(
             Array.IndexOf(parts, "gc") > 0,
 #if WASM_NO_GC
             false,

@@ -2,7 +2,7 @@
 (module
   (type $f (func)) (type $k (cont $f))
   (import "wasm" "join" (func $join (param i32 i32) (result i32)))
-  (import "wasm" "leave" (func $leave (param i32)))
+  (import "wasm" "leave" (func $leave (param i32) (result i32)))
   (import "game" "say" (func $say (param i32)))
   (import "game" "late" (func $late (param i32)))
   (export "say" (func $say))
@@ -13,7 +13,7 @@
   (global $kept (mut (ref null $k)) (ref.null $k))
   (func $own (suspend $stop) (call $late (i32.const 5)))
   (func (export "join") (param i32) (result i32) (call $join (i32.const 0) (local.get 0)))
-  (func (export "leave") (param i32) (call $leave (local.get 0)))
+  (func (export "leave") (param i32) (drop (call $leave (local.get 0))))
   ;; The function at this place of the table, up to its first suspend.
   (func (export "begin") (param i32)
     (block $h (result (ref $k))

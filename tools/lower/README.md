@@ -223,7 +223,7 @@ Every other module of WebAssembly 3.0 can come to a small app, and so can one wi
 | Two modules that share objects, exceptions, continuations, a constant with a reference, or one of several memories | each has its own numbers for them | [make one module of them](#two-modules-that-belong-together) before |
 | A function for the game that takes or gives an exception | the game has no such value | `-hide` leaves the function out |
 | More than 4 GB of memory | no phone has it, and the core neither | |
-| `func.new`, which makes functions while the module runs | code that does not exist yet cannot be translated | the define `WASM_PROPOSALS`, in an app with objects |
+| `func.new`, which makes functions while the module runs | not built: no compiler writes it. An app of today has what it takes: [`wasm.join`](../../docs/doors.md#webassembly-that-a-plugin-makes) takes the new bytes with a module around them that the tool knows before. The bytes themselves nobody translates, so they have to be what the app runs, with one memory and without objects | call `wasm.join`, or the define `WASM_PROPOSALS` in an app with objects |
 | A component | it is several modules and a list of what goes where | [make one module of it](../../docs/publish-component.md) before |
 | A vector that the game gives as a global | the core of a small app has no vectors | give it in the memory |
 | Custom descriptors, half precision and other proposals | the core does not have them either | |

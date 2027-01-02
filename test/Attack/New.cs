@@ -114,7 +114,7 @@ static class New
                 .Type("", "i")
                 .Type("i", "i")
                 .Add(2, "wasm", "join", 0, 0)
-                .Add(2, "wasm", "leave", 0, 1)
+                .Add(2, "wasm", "leave", 0, 3)
                 .Add(4, Func, 0, 20)
                 .Add(5, 0, 2)
                 .Function(3, none, 0x20, 0, 0x11, 2, 0)
@@ -122,9 +122,9 @@ static class New
                 .Function(2, none, 0x41, 22)
                 .Function(2, none, 0x41, 33)
                 // often(n): joins the module at 1000 with the length n and lets go of it, for ever.
-                .Function(1, none, 0x03, 0x40, 0x41, S(1000), 0x20, 0, 0x10, 0, 0x10, 1, 0x0C, 0, 0x0B)
+                .Function(1, none, 0x03, 0x40, 0x41, S(1000), 0x20, 0, 0x10, 0, 0x10, 1, 0x1A, 0x0C, 0, 0x0B)
                 .Function(0, none, 0x20, 0, 0x20, 1, 0x10, 0)
-                .Function(1, none, 0x20, 0, 0x10, 1)
+                .Function(1, none, 0x20, 0, 0x10, 1, 0x1A)
                 .Export("join", 0, 7)
                 .Export("leave", 0, 8)
                 .Export("call", 0, 2)
@@ -235,7 +235,7 @@ static class New
         );
     }
 
-    // What a joined module has of its own comes back when it goes. What does not has to count, or the memory of the game grows without a limit.
+    // What a joined module has of its own comes back when it goes. The types stay, for many modules have the same ones, and they count, or the memory of the game would grow without a limit.
     static void Own(Tests t)
     {
         var parts = new Dictionary<string, Func<int, byte[]>>
@@ -316,7 +316,7 @@ static class New
                             byte[] m = part.Value(done);
                             one.Memory.Write(1000, m);
                             long id = one.Call("join", 1000, m.Length);
-                            if (id != 0)
+                            if (id > 0)
                                 one.Call("leave", id);
                             else if (part.Key != "types, refused")
                                 throw new Exception("refused");
@@ -342,7 +342,9 @@ static class New
             );
             t.Check(
                 "what a joined module leaves behind: " + part.Key,
-                (end == "returned" || end == "Limit") && kept < stays * 2 + (1 << 20),
+                (end == "returned" || end == "Limit")
+                    && kept < stays * 2 + (1 << 20)
+                    && (part.Key[0] == 't' && part.Key[1] == 'y' || stays < 2000),
                 end + " after " + done + ", counts " + stays + ", keeps " + kept
             );
         }
@@ -627,7 +629,7 @@ static class New
                                 && !(NotChecked && end == "Engine")
                             )
                                 bad = "a damaged module: " + end + " " + Convert.ToBase64String(m);
-                            if (end == "returned" && number == 0)
+                            if (end == "returned" && number < 0)
                                 broken++;
                             for (int k = 1; k < 20; k++)
                             {
@@ -645,7 +647,7 @@ static class New
                             break;
                         }
                         long id = join(m);
-                        if (id == 0)
+                        if (id < 0)
                         {
                             bad = "refused";
                             break;

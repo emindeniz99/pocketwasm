@@ -164,8 +164,9 @@ namespace PocketWasm.Editor
                 Name = "Joining",
                 Symbol = "WASM_NO_JOIN",
                 Text =
-                    "the class Joiner, with which a module can write code for itself while it runs. The game decides who may",
-                Without = "C# that uses it does not compile",
+                    "a module can write code for itself while it runs, so a language that comes later can translate its programs on the phone. Joins of the component switches it off for one",
+                Without = "a module hears that it is not supported, and C# that uses the class Joiner does not compile",
+                InTiny = true,
             },
             new Part
             {

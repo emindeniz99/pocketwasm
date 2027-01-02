@@ -62,6 +62,10 @@ says 'tomorrow | tomorrow.wasm | | | | tries(); asks(1); asks(9) | ^=> -156 34 -
 says 'asks | asks.wasm | | | | asks(); tries() | ^=> 1010 -52$'
 says 'asks-and-forgets | asks.wasm | | | | forgets() | ^WasmTrap: nothing gives the function game\.gift\. A plugin can ask for it first'
 says 'switching | switching.wasm | | | | adds(1000) | ^=> 499500$'
+# A language that translates its programs on the device. An app of before joins nothing, and there it walks through them.
+"$core/samples/joins/build.sh" "$out/language.wasm" "$here/files/language.c"; small "$out/language.wasm" language
+times='ms, translated \d+\.\d+ ms, \d+ times as fast\n'; [[ " $parts " = *" join "* ]] && of="^translated into 373 bytes and joined in \\d+\\.\\d+ ms\\n(.*: .* $times){3}=> 0   0 2\$" || of='^this app joins nothing, so it walks\n(.*: .* ms\n){3}=> 100   0 2$'
+says "language | language.wasm | | | | play(); frame(); frame(); wrong(); rounds() | $of"
 # What was built for threads brings the memory that it would import.
 wasm-tools parse "$here/files/threads.wat" -o "$out/threads.wasm"; small "$out/threads.wasm" threads -memory
 says 'threads | threads.wasm | | | | count(1000); rest(5); start() | ^=> 500500 2 -1$'

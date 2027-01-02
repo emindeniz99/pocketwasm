@@ -138,9 +138,9 @@ What a program wrote and neither closed nor flushed is gone when the system ends
 
 ## A plugin that writes code
 
-With `new Joiner().AddTo(imports)` a module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes
-as a plugin can translate its programs instead of walking through them. [samples/joins](../samples/joins) has such a language in 300 lines of C: its programs run some 35 times as fast that way. The new code counts against the same
-limits, it can only import what its maker exports, and the maker can let go of it.
+A module can hand over the bytes of a new module, which is checked like any other and shares the memory and the table of its maker. So a language that comes as a plugin can translate its programs instead of walking through them. [samples/joins](../samples/joins) has such a language in 300 lines of C: as IL2CPP code on a server's processor its programs run 34 to 50 times as fast that way, and to translate three of them and join the result takes 0.4 ms.
+
+**In Unity each module can do it,** also with *Tiny* and without C# of yours: the component gives it the functions. Its field *Joins* switches that off. In your own C# it is `new Joiner { Imports = imports }.AddTo(imports)`: then a new module may use what its maker may, and without `Imports` only what its maker exports. The new code counts against the same limits, and the maker can let go of it. [What the functions take and give](doors.md#webassembly-that-a-plugin-makes)
 
 ## What a thread needs
 

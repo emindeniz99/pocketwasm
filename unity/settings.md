@@ -19,6 +19,7 @@
 | Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps For Long Work* counts for all frames together |
 | Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
+| Joins | on | whether the module may [make WebAssembly while it runs](../docs/use.md#a-plugin-that-writes-code). What it makes has the same limits. Set it before the first start |
 
 **An endless loop holds the game until its steps are over,** if it is in a `Call`: 20 million are 0.15 to 0.3 seconds on a cheap phone. At the start 500 million are 4 to 7 seconds there. [What calls need, and how it was counted](../docs/research/2027-01-01-how-many-steps-a-call-needs.md). For a small plugin set both much lower, as [your first plugin](first-plugin.md) does with the first.
 
@@ -57,6 +58,7 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | programs of WASI 0.2 and 0.3 without links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
 | modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins that ask a server by themselves, over `wasi:http` | the converter. At first it may ask [any server](#plugins-that-ask-a-server) |
+| a language that [translates its programs on the phone](../docs/use.md#a-plugin-that-writes-code) | nothing: the component gives it the functions |
 | plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which *Tiny* does not have. Then the converter |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
@@ -138,9 +140,9 @@ An app stays on phones for years, and many people never update it. A server can 
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
 - **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes the steps, the memory, the download and the servers from its plan. Without the kit read them from a file of your server.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
-- **Speed.** A script engine from a server is interpreted, always.
+- **Speed.** A script engine from a server is interpreted, always. What it makes of a script need not be: a language that [translates its programs on the phone](../docs/use.md#a-plugin-that-writes-code) can come later, and its programs run some 40 times as fast as in an interpreter inside of this one.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.
-- **The parts below with "yes" in the last column,** and all ticks with "no" under *Tiny* whose C# you did not write: plugins that write code for themselves, C# for values of any type, Extism, side modules.
+- **The parts below with "yes" in the last column,** and all ticks with "no" under *Tiny* whose C# you did not write: C# for values of any type, Extism, side modules.
 
 What can be put right: every plugin and script, the engine of the scripts, WASI, the file system with what players saved in it, the converter, and each file that a tool here makes.
 
@@ -157,12 +159,12 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
 | **Translated modules** | 4 to 7 | yes | no plugin in [a language with objects](../docs/languages.md#what-each-needs-in-your-app), such as Kotlin, and no program for threads that waits, ever |
 | **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
+| **Joining** | 7 to 8 | yes | no plugin can make WebAssembly while it runs, ever: a language that comes later walks through its programs and cannot translate them |
 | SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
 | WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
 | Component Model | 100 | no | the converter makes modules of components |
 | Programs for threads | 2 | no | `lower.mjs -memory` makes them ordinary modules. One that is not translated does not run |
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
-| Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 56 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
 | Modules as C# | 8 | no | your C# does not compile. It is for a module that you have when you build the game |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
@@ -192,7 +194,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 - *Files for programs*. A module can still give its state to your C#
 - *Services*, 7 KB, with which programs, script engines and *Files for programs* go too
 - *Stacks*, 7 KB: async functions of components, WASI 0.3, plugins with tasks
-- *Translated modules* and *Calls of a trap*
+- *Translated modules*, *Joining* and *Calls of a trap*
 
 A game that makes its modules in C# can take *Unity components* away too, 21 KB. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
 

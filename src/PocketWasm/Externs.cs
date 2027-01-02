@@ -364,6 +364,9 @@ namespace PocketWasm
         {
             Type = type;
             store.Charge(64, "tags");
+#if !WASM_NO_JOIN
+            store.Making(64L);
+#endif
         }
 
 #if !WASM_NO_FUNCTION_REFERENCES

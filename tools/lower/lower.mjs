@@ -36,6 +36,7 @@ try {
 		if (parts.includes(one)) continue;
 		else if (/^(app|lower|stacks-\d+)$/.test(one)) { console.error(files[0] + ": this app has no " + one); process.exit(1); }
 		else if (one === "http") console.log(files[0] + ": this app asks no servers, and each request is denied");
+		else if (one === "wasm" && !parts.includes("join")) console.log(files[0] + ": this app joins no modules, and the plugin hears that it is not supported");
 		else if (one === "sockets") console.log(files[0] + ": this app has no sockets, and the plugin hears that they are not supported");
 	writeFileSync(files[1], read(made, 0));
 	if (map && read(made, 1).length) writeFileSync(files[1] + ".map", read(made, 1));

@@ -7,6 +7,10 @@ cc test "$here/test.c"; cc newer -DNEWER "$here/test.c"; cc wasi -DWASI=1 "$here
 # A program that found no file and ends with 1.
 wasm-tools parse -o "$out/nofile.wasm" - <<< '(module (import "wasi_snapshot_preview1" "path_open" (func (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32))) (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 1 call $exit))'
 echo '__attribute__((import_module("guest:shop/shop"), import_name("gold"))) int gold(void); __attribute__((export_name("twice"))) int twice(void) { return 2 * gold(); }' > "$out/guest.c"; cc guest "$out/guest.c"
+# One that joins a part of itself, which asks the class too.
+for one in 'joins:(import "env" "memory" (memory 1))' "joins-other:(memory 1)"; do
+  wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"env\" \"table\" (table 1 funcref)) (import \"guest:shop/shop\" \"gold\" (func \$gold (result i32))) ${one#*:} (elem (i32.const 0) \$f) (func \$f (result i32) (call \$gold)))"
+  wasm-tools parse -o "$out/guest-${one%%:*}.wasm" - <<< "(module (import \"guest:shop/shop\" \"gold\" (func \$gold (result i32))) (import \"wasm\" \"join\" (func \$join (param i32 i32) (result i32))) (type \$f (func (result i32))) (memory (export \"memory\") 1) (table (export \"t\") 1 funcref) (data (i32.const 0) \"$(od -An -v -tx1 "$out/plain.wasm" | tr -d '\n' | sed 's/ /\\/g')\") (func (export \"both\") (result i32) (drop (call \$join (i32.const 0) (i32.const $(wc -c < "$out/plain.wasm")))) (i32.add (i32.mul (call_indirect (type \$f) (i32.const 0)) (i32.const 1000)) (call \$gold))))"; done
 echo 'typedef int V __attribute__((vector_size(16))); __attribute__((export_name("f"))) int f(int a) { V v = { a, 2, 3, 4 }; v *= v; return v[0] + v[1] + v[2] + v[3]; }' > "$out/simd.c"; cc simd -msimd128 "$out/simd.c"
 echo 'int g(int n) { if (!n) return 7; __attribute__((musttail)) return g(n - 1); } __attribute__((export_name("f"))) int f(int n) { if (n < 0) return 0; __attribute__((musttail)) return g(n); }' > "$out/tail.c"; cc tail -mtail-call -O0 "$out/tail.c"
 printf '\0asm\1\0\0\0\1\4\1\x60\0\0\x0d\3\1\0\0' > "$out/exceptions.wasm"
@@ -37,6 +41,20 @@ wasm-tools parse -o "$out/hears-3.wasm" - <<< '(module (import "game" "heard" (f
 # A start of some million steps, in _initialize and in start, which asks the game in the middle.
 wasm-tools parse -o "$out/slow.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (memory (export "memory") 1) (global $n (mut i32) (i32.const 0)) (func $work (local $i i32) (loop $l (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (i32.const 1000000)))))
   (func $add (param i32) (global.set $n (i32.add (global.get $n) (local.get 0)))) (func (export "_initialize") (call $work) (call $add (i32.const 100))) (func (export "start") (call $work) (call $add (call $ask)) (call $work) (call $add (i32.const 1000))) (func (export "breaks") (call $work) unreachable) (func (export "frame") (call $add (i32.const 1))) (func (export "count") (result i32) (global.get $n)))'
+# One that makes code while it runs. What it joins puts a function at place 3, which adds 5 with a function of the game, or at place 4, which asks the game and adds 1 to the answer. "frame" joins, calls and lets go. Version 2 does that too and ends then.
+plus='(module (import "env" "table" (table 1 funcref)) (import "game" "add" (func $add (param i32 i32) (result i32))) (memory 1) (global $n (mut i32) (i32.const 5)) (elem (i32.const 3) $f) (func $f (param i32) (result i32) (call $add (local.get 0) (global.get $n))))'
+asks='(module (import "env" "table" (table 1 funcref)) (import "game" "ask" (func $ask (result i32))) (elem (i32.const 4) $f) (func $f (param i32) (result i32) (i32.add (call $ask) (i32.const 1))))'
+wasm-tools parse -o "$out/joins-plus.wasm" - <<< "$plus"; wasm-tools parse -o "$out/joins-asks.wasm" - <<< "$asks"
+bytes() { od -An -v -tx1 "$out/$1.wasm" | tr -d '\n' | sed 's/ /\\/g'; }
+for one in 1: 2:unreachable; do
+  wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"wasm\" \"join\" (func \$join (param i32 i32) (result i32))) (import \"wasm\" \"leave\" (func \$leave (param i32) (result i32))) (import \"wasm\" \"HAS-join\" (func \$has (result i32))) (type \$f (func (param i32) (result i32)))
+  (memory (export \"memory\") 1) (table (export \"table\") 8 funcref) (data (i32.const 1000) \"$(bytes joins-plus)\") (data (i32.const 2000) \"$(bytes joins-asks)\") (global \$sum (mut i32) (i32.const 0))
+  (func (export \"has\") (result i32) (call \$has)) (func \$plus (export \"plus\") (result i32) (call \$join (i32.const 1000) (i32.const $(wc -c < "$out/joins-plus.wasm")))) (func (export \"asks\") (result i32) (call \$join (i32.const 2000) (i32.const $(wc -c < "$out/joins-asks.wasm"))))
+  (func (export \"leave\") (param i32) (result i32) (call \$leave (local.get 0))) (func (export \"call\") (param i32 i32) (result i32) (call_indirect (type \$f) (local.get 1) (local.get 0))) (func (export \"sum\") (result i32) (global.get \$sum)) (func (export \"prepare\") (drop (call \$plus)))
+  (func (export \"frame\") (local \$id i32) (local.set \$id (call \$plus)) (global.set \$sum (call_indirect (type \$f) (global.get \$sum) (i32.const 3))) (drop (call \$leave (local.get \$id))) ${one#*:}))"
+  node "$here/../../tools/sign.mjs" about joins "${one%:*}" "$out/plain.wasm" "$out/joins${one%:*}.wasm" > /dev/null; done
+# A language that translates its programs on the device: test/Later.
+"$here/../../samples/joins/build.sh" "$out/language.wasm" "$here/../../test/Later/files/language.c"
 # A program that asks the component for its own functions alone.
 wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
   (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))
