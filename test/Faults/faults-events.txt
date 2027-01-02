@@ -112,27 +112,27 @@ samples/scripts/host/UnityGame.cs
 
 limits: the memory of the plan does not count
 samples/live-game/LivePlugins.cs
-< one.Line.megabytes > 0
-> one.Line.megabytes > 99
+< to.MemoryMegabytes = whole;
+> ;
 
 limits: the steps of the plan do not count
 samples/live-game/LivePlugins.cs
-< one.Line.millionSteps != 0
-> one.Line.millionSteps > 99
+< to.MillionSteps = (float)number;
+> ;
 
 limits: no limit of steps in the plan does not count
 samples/live-game/LivePlugins.cs
-< one.Line.millionStepsForLongWork != 0
-> one.Line.millionStepsForLongWork > 0
+< to.MillionStepsForLongWork = (float)number;
+> if (number > 0) to.MillionStepsForLongWork = (float)number;
 
 limits: the plan does not say how large a file may be
 samples/live-game/LivePlugins.cs
-< plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
+< to.MaxDownloadMegabytes = some;
 > ;
 
 limits: the plan does not say how long a download may take
 samples/live-game/LivePlugins.cs
-< plugin.TimeoutSeconds = one.Line.timeoutSeconds;
+< to.TimeoutSeconds = number < 0 ? 0 : whole;
 > ;
 
 servers: the list of the plan does not count
@@ -147,8 +147,8 @@ samples/live-game/LivePlugins.cs
 
 limits: the plan can only give more
 samples/live-game/LivePlugins.cs
-< plugin.MemoryMegabytes = one.Line.megabytes;
-> plugin.MemoryMegabytes = System.Math.Max(plugin.MemoryMegabytes, one.Line.megabytes);
+< to.MemoryMegabytes = whole;
+> to.MemoryMegabytes = Math.Max(to.MemoryMegabytes, whole);
 
 needs: a blank too many is a word
 samples/live-game/LivePlan.cs
@@ -214,3 +214,23 @@ needs: a class without the method that a plugin wants is enough
 samples/live-game/LivePlan.cs
 < of.StartsWith(drop, StringComparison.Ordinal) && !gives(words[0], of, null)
 > of.StartsWith(drop, StringComparison.Ordinal)
+
+limits: a number of the plan does not arrive
+samples/live-game/LivePlugins.cs
+< to.HttpRules.RequestsInMinute = whole;
+> ;
+
+limits: no limit is a limit of nothing
+samples/live-game/LivePlugins.cs
+< int whole = number < 0 ||
+> int whole =
+
+limits: a plan of a later day stops the game
+samples/live-game/LivePlugins.cs
+< words.Length != 2 ||
+> false ||
+
+limits: the plan does not say how often the game asks
+samples/live-game/LivePlan.cs
+< plan.lookAgainSeconds > 0 ? plan.lookAgainSeconds : 300
+> plan.lookAgainSeconds > 0 ? 300 : 300

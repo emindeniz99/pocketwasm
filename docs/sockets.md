@@ -125,7 +125,7 @@ A name stands for the addresses that the plugin got when it looked the name up, 
 
 **What the list does not hold:** many names can share one address, as behind Cloudflare, and then the plugin reaches all of them. And whoever owns the name decides where it leads, also into the player's home. For a plugin of strangers leave the tick off.
 
-`MaxSockets`, 32 at first, counts connections and names that are looked up. `MaxBuffer`, 1 MB, is the most that a plugin may have the system keep for a connection in each direction. Without a word of the plugin the system decides.
+`MaxSockets`, 32 at first, counts connections and names that are looked up. `MaxBuffer`, 1 MB, is the most that a plugin may have the system keep for a connection in each direction. Without a word of the plugin the system decides. [The plan of the kit](live-game.md#the-limits-of-a-plugin) can set both.
 
 ## What to know
 

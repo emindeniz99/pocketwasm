@@ -21,6 +21,9 @@ namespace LiveGame
 
         /// <summary>No plugin runs. {"off":true} is enough: somebody can write that on a phone, at night.</summary>
         public bool off;
+
+        /// <summary>After how many seconds the game asks for this file again. 0: five minutes.</summary>
+        public int lookAgainSeconds;
         public Line[] plugins = new Line[0];
     }
 
@@ -36,12 +39,8 @@ namespace LiveGame
         public int percent = 100;
         public bool off;
 
-        /// <summary>The limits for this version, in place of <c>MillionSteps</c>, <c>MillionStepsForLongWork</c>, <c>MemoryMegabytes</c>, <c>MaxDownloadMegabytes</c> and <c>TimeoutSeconds</c> of your Prepare. 0: as Prepare says. Steps below 0: no limit. Who can write the plan can raise them.</summary>
-        public float millionSteps,
-            millionStepsForLongWork,
-            downloadMegabytes;
-        public int megabytes,
-            timeoutSeconds;
+        /// <summary>The limits for this version, in place of those of your Prepare: a name of <c>LivePlugins.Set</c> and a number, such as "MemoryMegabytes 8". -1 is no limit. What is not here is as Prepare says. Who can write the plan can raise them.</summary>
+        public string[] limits = new string[0];
 
         /// <summary>The servers that this version may ask, in place of <c>Servers</c> of your Prepare. None: as Prepare says. One empty line alone: nobody.</summary>
         public string[] servers = new string[0];
@@ -104,6 +103,12 @@ namespace LiveGame
             }
             this.player = player;
             plan = Read(load("plan"));
+        }
+
+        /// <summary>After how many seconds the game asks again.</summary>
+        public int LookAgainSeconds
+        {
+            get { return plan != null && plan.lookAgainSeconds > 0 ? plan.lookAgainSeconds : 300; }
         }
 
         /// <summary>Whether this phone has ever got a plan.</summary>

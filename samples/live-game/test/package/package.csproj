@@ -5,7 +5,7 @@
     <AssemblyName>package</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;WASM_SOCKETS;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS</DefineConstants>
     <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>

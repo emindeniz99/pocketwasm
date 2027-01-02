@@ -3,6 +3,7 @@
 #if UNITY_5_3_OR_NEWER
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -43,8 +44,6 @@ namespace LiveGame
         )]
         public TextAsset ComesWith;
 
-        const double SecondsToLookAgain = 300;
-
         sealed class One
         {
             public string Name;
@@ -63,7 +62,7 @@ namespace LiveGame
         LivePlan live;
         bool hasStarted,
             isAsking;
-        double next;
+        double asked;
 
         /// <summary>Your name for the player, which is the same on all their phones. It does not leave the phone. Null: one for this phone.</summary>
         protected virtual string Player
@@ -135,10 +134,10 @@ namespace LiveGame
                 Look();
         }
 
-        /// <summary>Asks the server for live.json. By itself at the start, when the player comes back, and every five minutes.</summary>
+        /// <summary>Asks the server for live.json. By itself at the start, when the player comes back, and every five minutes, or as often as the plan says.</summary>
         public void Look()
         {
-            next = Time.realtimeSinceStartupAsDouble + SecondsToLookAgain;
+            asked = Time.realtimeSinceStartupAsDouble;
             if (isAsking)
                 return;
             isAsking = true;
@@ -209,16 +208,8 @@ namespace LiveGame
             one.Calls = null;
             one.Prepare(plugin);
             // The plugin is newer than this app, and so may be what it needs.
-            if (one.Line.millionSteps != 0)
-                plugin.MillionSteps = one.Line.millionSteps;
-            if (one.Line.millionStepsForLongWork != 0)
-                plugin.MillionStepsForLongWork = one.Line.millionStepsForLongWork;
-            if (one.Line.megabytes > 0)
-                plugin.MemoryMegabytes = one.Line.megabytes;
-            if (one.Line.downloadMegabytes > 0)
-                plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
-            if (one.Line.timeoutSeconds > 0)
-                plugin.TimeoutSeconds = one.Line.timeoutSeconds;
+            foreach (string limit in one.Line.limits ?? new string[0])
+                Set(plugin, limit);
 #if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE || WASM_SOCKETS && !UNITY_WEBGL)
             if (one.Line.servers != null && one.Line.servers.Length > 0)
                 plugin.Servers = Array.FindAll(one.Line.servers, x => x != "");
@@ -255,6 +246,95 @@ namespace LiveGame
             Begin(one);
         }
 
+        // A limit of the plan, such as "MemoryMegabytes 8": a field of the component, or of its HttpRules or Sockets. publish.mjs has the same names. One never changes its meaning, and a later plan may have some that this app does not know.
+        static void Set(WasmBehaviour to, string limit)
+        {
+            string[] words = limit.Split(' ');
+            if (
+                words.Length != 2
+                || !double.TryParse(words[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+            )
+                return;
+            // Below 0: no limit.
+            float some = number < 0 ? 1e12f : (float)number;
+            int whole = number < 0 || number > int.MaxValue ? int.MaxValue : (int)number;
+            switch (words[0])
+            {
+                case "MillionSteps":
+                    to.MillionSteps = (float)number;
+                    return;
+                case "MillionStepsForLongWork":
+                    to.MillionStepsForLongWork = (float)number;
+                    return;
+                case "MillisecondsPerFrame":
+                    to.MillisecondsPerFrame = some;
+                    return;
+                // 0 is all of it in one frame.
+                case "StartMillisecondsPerFrame":
+                    to.StartMillisecondsPerFrame = number < 0 ? 0 : some;
+                    return;
+                case "MemoryMegabytes":
+                    to.MemoryMegabytes = whole;
+                    return;
+                case "MaxDownloadMegabytes":
+                    to.MaxDownloadMegabytes = some;
+                    return;
+                // 0 is no limit.
+                case "TimeoutSeconds":
+                    to.TimeoutSeconds = number < 0 ? 0 : whole;
+                    return;
+                case "Depth":
+                    to.Depth = whole;
+                    return;
+                case "Registers":
+                    to.Registers = whole;
+                    return;
+                case "LinesPerFrame":
+                    to.LinesPerFrame = whole;
+                    return;
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+                case "FolderMegabytes":
+                    to.FolderMegabytes = whole;
+                    return;
+#endif
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
+                case "RequestsAtOnce":
+                    to.HttpRules.RequestsAtOnce = whole;
+                    return;
+                case "RequestsInMinute":
+                    to.HttpRules.RequestsInMinute = whole;
+                    return;
+                case "RequestSeconds":
+                    to.HttpRules.Seconds = some;
+                    return;
+                case "BytesSent":
+                    to.HttpRules.BytesSent = whole;
+                    return;
+                case "BytesReceived":
+                    to.HttpRules.BytesReceived = whole;
+                    return;
+                case "BytesHeld":
+                    to.HttpRules.BytesHeld = whole;
+                    return;
+                case "LettersInUrl":
+                    to.HttpRules.LettersInUrl = whole;
+                    return;
+                case "BytesOfHeaders":
+                    to.HttpRules.BytesOfHeaders = whole;
+                    return;
+#endif
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
+                case "MaxSockets":
+                    to.Sockets.MaxSockets = whole;
+                    return;
+                case "MaxBuffer":
+                    to.Sockets.MaxBuffer = whole;
+                    return;
+#endif
+            }
+            Debug.Log("this app does not know the limit " + limit);
+        }
+
         // What a line of the plan can ask for beside functions. A word never changes its meaning, for plans of years name it.
         string Known()
         {
@@ -280,7 +360,7 @@ namespace LiveGame
 
         void Update()
         {
-            if (Time.realtimeSinceStartupAsDouble >= next)
+            if (Time.realtimeSinceStartupAsDouble >= asked + Live.LookAgainSeconds)
                 Look();
             foreach (One one in all.ToArray())
                 if (one.Plugin != null && one.Plugin.Error != null)
