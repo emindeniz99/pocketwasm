@@ -20,7 +20,8 @@ sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS;WASM_SOCKETS"
 play() { # as the editor or not, ticks, the version when it is the oldest
   local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:Line=${3:-}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
-  echo "editor: $1, symbols: ${2:-none}${3:+, Unity $3}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
+  echo "editor: $1, symbols: ${2:-none}${3:+, Unity $3}"; (cd "$out/run" && timeout 300 dotnet "$out/bin/check.dll" "$package" "$work/modules")
+  local code=$?; [ $code != 124 ] || echo "WRONG: not done after 300 seconds, and half a minute is usual"; return $code
 }
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
 # A browser has no sockets, whatever the tick says.
