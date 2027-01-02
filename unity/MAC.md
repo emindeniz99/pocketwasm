@@ -4,7 +4,7 @@ Six things: an app that tries the engine on a phone by itself, a short list for 
 
 ## The app that tries everything
 
-[Trial](Trial) has 24 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, and how deep the stack goes. It needs no hand.
+[Trial](Trial) has 25 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, what Unity does with an answer that comes in halves, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, and how deep the stack goes. It needs no hand.
 
 **1. Build.** You need [what the tests need](../CONTRIBUTING.md#a-change), and ninja and `llvm-size`, which `brew install ninja llvm` brings. `make.sh` says what is missing.
 

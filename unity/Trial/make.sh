@@ -52,7 +52,7 @@ wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/Component
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests Sockets:SocketTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"
-cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
+cp "$here"/{Trial,Parts,Network,Streams,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
