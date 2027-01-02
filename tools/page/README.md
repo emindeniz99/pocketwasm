@@ -17,7 +17,7 @@ Open `http://127.0.0.1:8080/pocketwasm/play/`. For a public page add `--aot`, wh
 
 | In the website | |
 |---|---|
-| A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
+| A script | TypeScript, JavaScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
 | Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
 | Games made of scripts | only with `--game FOLDER`, see below |
 | Change a game that is in the store | only with `--game FOLDER`, [see below](#change-a-game-that-is-in-the-store) |
@@ -43,7 +43,7 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 - **What scripts can use** comes from the files that Unity writes for guests, `stage.d.ts` and `stage.d.lua`. `types` makes them here without Unity, from the same C#.
 - **TypeScript runs without its types.** Each letter stays in its place, so the engine names the right line. A script with a wrong type runs all the same, one with a broken line does not. What is more than types, such as `enum`, is marked and does not run.
 - **The switch *Editor of VS Code*** loads [Monaco](https://github.com/microsoft/monaco-editor). It proposes and marks the same, and the browser remembers the choice. It is there on phones too.
-- **What loads when,** zipped: some 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder.
+- **What loads when,** zipped: some 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder. The front page of the website runs TypeScript without that: `engine.js` takes the types away with [typescript.wasm](../typescript/README.md), 380 KB, and checks none.
 
 ## The same on a server
 

@@ -118,9 +118,7 @@ static class Program
             windows.Give(one.name, one);
         // As the component WebAssembly gives a plugin what it asks for.
         var host = new GuestHost();
-        Imports imports = Lowered.AddTo(
-            new Services().AddTo(garden.AddTo(windows.AddTo(new Imports(), host), host))
-        );
+        Imports imports = Lowered.AddTo(new Services().AddTo(garden.AddTo(windows.AddTo(new Imports(), host), host)));
         var plugin = new Instance(
             new Module(File.ReadAllBytes(file)),
             imports,

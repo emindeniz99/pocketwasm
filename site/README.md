@@ -48,7 +48,9 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 
 - `live.js`: a form that changes a script, and the running game of the event demo, in a frame, that gets this script letter for letter. Before the game is there, pictures of it follow the form. On a computer the game loads when all else is there. On a phone, on a slow or saving connection, and for somebody who wants no motion it waits for a button.
 - `film.js`: a film without sound that runs while somebody sees it, and has a button that stops it. It is H.264, and VP9 for a browser without that. No animated AVIF: it stood still and black on an iPhone.
-- `try.js`: a script in the real engine, which loads when somebody presses *Run*, and on a server when the site was built with `--server`.
+- `try.js`: a script in the real engine, in TypeScript or Lua, which loads when somebody presses *Run*, and on a server when the site was built with `--server`. What Lua needs loads when somebody runs Lua.
+
+**The first script stands there in four languages,** the files of `src/rule`. What the form changes is the same in each, the game gets the TypeScript without its types, and [test/Rule](../test/Rule/run.sh) plays all of them. Their tabs are radio buttons, so they work without JavaScript. A new language is a file there, a line in `src/words.mjs` and two in `page.css`.
 
 **Numbers and code on the front page come from the repository.** `src/words.mjs` looks for them in the README, in the guides and in the samples. When a sentence there is gone, the build stops and says which.
 

@@ -291,7 +291,15 @@ static partial class Program
     {
         New(null);
         string code = Text("guide").Split("```ts\n").Single(part => part.StartsWith("world.material"));
-        Is("the lines of the guide", Do("script", "guide.js", code.Substring(0, code.IndexOf("```")).Replace(": string", "").Replace(": number", "")).ok, true);
+        Is(
+            "the lines of the guide",
+            Do(
+                "script",
+                "guide.js",
+                code.Substring(0, code.IndexOf("```")).Replace(": string", "").Replace(": number", "")
+            ).ok,
+            true
+        );
         Frames(60);
         Is("six boxes", Run("world.below(9).length") + Run("world.still()"), "6true");
         Tap(0, 3);
