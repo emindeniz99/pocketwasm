@@ -10,6 +10,9 @@ nobody listens: ConnectionRefused
 no such name: true
 welcome
 the guest: true
+the early one: 5
+the next one: 0
+closed: ConnectionRefused
 gives up: TimedOut
 and goes: 0
 a packet from there: true

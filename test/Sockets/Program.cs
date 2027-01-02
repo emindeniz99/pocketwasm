@@ -1,6 +1,7 @@
 // The functions of src/PocketWasm/Sockets.cs against a server that is in this program too, at 127.0.0.1, and programs with the plugin sockets3.wasm.
 //   sockets door DOOR.wasm [SEED COUNT]                 each function, and then so many calls with any numbers
 //   sockets run WANT.txt PROGRAM.wasm PLUGIN.wasm...    a program that talks to that server. Ends with 1 when it says something else than WANT.txt
+//   sockets any SEED COUNT ANY.wasm PLUGIN.wasm...      programs/any.rs over the network of Net.cs, with so many seeds: everything in another order and in pieces of other sizes
 // Also a program for il2cpp and for the app of unity/Trial, so C# 9 and .NET Standard 2.1 only.
 #if !UNITY_WEBGL
 using System;
@@ -781,11 +782,140 @@ static class Program
 
     // ---- programs of WASI 0.3
 
+    // A program and its plugins, whose names stand in a from this one on. Read once.
+    sealed class Reader
+    {
+#if WASM_CONVERTED
+        readonly ComponentModule all;
+
+        public Reader(string[] a, int first)
+        {
+            var files = new byte[a.Length - first][];
+            for (int i = 0; i < files.Length; i++)
+                files[i] = File.ReadAllBytes(a[first + i]);
+            var converter = new ComponentConverter(
+                File.ReadAllBytes(Environment.GetEnvironmentVariable("CONVERTER")),
+                files
+            );
+            while (!converter.Run(1000)) { }
+            all = new ComponentModule(converter.Result);
+        }
+
+        public ComponentInstance Start(Services services, Func<Imports, Imports> give)
+        {
+            return new ComponentInstance(all, new ComponentImports(), give(services.AddTo(new Imports())));
+        }
+#else
+        readonly ComponentFile program;
+        readonly ComponentFile[] plugins;
+
+        public Reader(string[] a, int first)
+        {
+            program = new ComponentFile(File.ReadAllBytes(a[first]));
+            plugins = new ComponentFile[a.Length - first - 1];
+            for (int i = 0; i < plugins.Length; i++)
+                plugins[i] = new ComponentFile(File.ReadAllBytes(a[first + 1 + i]));
+        }
+
+        public ComponentInstance Start(Services services, Func<Imports, Imports> give)
+        {
+            services.More = (s, imports) => give(imports);
+            return ComponentInstance.Start(services, program, plugins);
+        }
+#endif
+    }
+
+    static int Any(string[] a)
+    {
+        int seed = int.Parse(a[1]),
+            count = int.Parse(a[2]),
+            bad = 0;
+        var files = new Reader(a, 3);
+        var watch = Stopwatch.StartNew();
+        for (int i = seed; i < seed + count; i++)
+        {
+            string end = Any(files, i);
+            if (end == "end\n")
+                continue;
+            // The first few say enough.
+            if (++bad < 4)
+                Console.WriteLine("WRONG any, seed " + i + ": " + end);
+        }
+        Console.WriteLine(
+            "sockets: any order, "
+                + (count - bad)
+                + " of "
+                + count
+                + " seeds from "
+                + seed
+                + " on are right, "
+                + watch.ElapsedMilliseconds
+                + " ms"
+        );
+        return bad > 0 ? 1 : 0;
+    }
+
+    // What the program says, and how it ends when that is not as it should.
+    static string Any(Reader files, int seed)
+    {
+        var random = new Random(seed);
+        var net = new Net(random);
+        string said = "";
+        Pending sleeper = null;
+        double until = 0;
+        var services = new Services
+        {
+            Arguments = new[] { "program", seed.ToString() },
+            Write = (stream, bytes) =>
+            {
+                said += Encoding.UTF8.GetString(bytes);
+                // It let go of everything a while ago.
+                if (said == "end\n" && net.Count > 0)
+                    said += net.Count + " sockets are still open";
+            },
+            Sleep = (call, time) =>
+            {
+                sleeper = call.Later();
+                until = net.Now + time / 1e6;
+            },
+        };
+        // How long the longest frame is, how often the app forgets to look at its sockets, how many steps a piece has, and whether a frame has one piece or goes on until all wait.
+        double longest = random.Next(4) * 16.7,
+            forgets = random.Next(2) * random.NextDouble() * 0.9;
+        int steps = new[] { 30, 100, 300, 1000, 5000, 20000, 200000 }[random.Next(7)];
+        bool isOne = random.Next(2) == 0;
+        try
+        {
+            ComponentInstance one = files.Start(services, net.AddTo);
+            ComponentCall call = one.Begin(one.RunName);
+            for (int frame = 0; frame < 200000; frame++)
+            {
+                net.Now += longest > 0 ? random.NextDouble() * longest : 0.5;
+                if (random.NextDouble() >= forgets)
+                    net.Update();
+                if (sleeper != null && until <= net.Now)
+                {
+                    sleeper.Done();
+                    sleeper = null;
+                }
+                for (int rest = 200000; rest > 0; rest = isOne || call.IsWaiting ? 0 : rest)
+                {
+                    int piece = 1 + random.Next(steps);
+                    rest -= piece + 100;
+                    if (call.Run(piece))
+                        return call.Result is Case r && r.Index == 1 ? said + "it ends with an error" : said;
+                }
+            }
+            return said + "it does not end";
+        }
+        catch (WasmTrap e)
+        {
+            return e.Kind == TrapKind.Exit && e.Code == 0 ? said : said + e.Kind + " " + e.Message;
+        }
+    }
+
     static int Run(string[] a)
     {
-        var files = new List<byte[]>();
-        for (int i = 2; i < a.Length; i++)
-            files.Add(File.ReadAllBytes(a[i]));
         var server = new Server();
         var said = new StringBuilder();
         (Pending Call, double Until) sleeper = (null, 0);
@@ -803,24 +933,7 @@ static class Program
         string end;
         try
         {
-#if WASM_CONVERTED
-            var converter = new ComponentConverter(
-                File.ReadAllBytes(Environment.GetEnvironmentVariable("CONVERTER")),
-                files.ToArray()
-            );
-            while (!converter.Run(1000)) { }
-            var one = new ComponentInstance(
-                new ComponentModule(converter.Result),
-                new ComponentImports(),
-                sockets.AddTo(services.AddTo(new Imports()))
-            );
-#else
-            services.More = (s, imports) => sockets.AddTo(imports);
-            var plugins = new ComponentFile[files.Count - 1];
-            for (int i = 0; i < plugins.Length; i++)
-                plugins[i] = new ComponentFile(files[i + 1]);
-            ComponentInstance one = ComponentInstance.Start(services, new ComponentFile(files[0]), plugins);
-#endif
+            ComponentInstance one = new Reader(a, 2).Start(services, sockets.AddTo);
             ComponentCall call = one.Begin(one.RunName);
             while (watch.Elapsed.TotalSeconds < 30)
             {
@@ -858,7 +971,9 @@ static class Program
 
     static int Main(string[] a)
     {
-        return a[0] == "door" ? Door(a) : Run(a);
+        return a[0] == "door" ? Door(a)
+            : a[0] == "any" ? Any(a)
+            : Run(a);
     }
 }
 #endif

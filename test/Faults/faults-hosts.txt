@@ -849,3 +849,23 @@ sockets3: a list of the program lies over what the plugin keeps
 components/app.h
 < static u8 *grow(u32 pages) { firstRoom();
 > static u8 *grow(u32 pages) {
+
+sockets3: one that the program did not take yet is no reason to look again
+components/sockets3.c
+< if (s->set && r == TAKEN_BACK) {
+> if (s->set && r != TAKEN_BACK) {
+
+sockets3: a program takes one and leaves, and the plugin writes there again
+components/sockets3.c
+< if ((took & 15) == LEFT) s->guests = 0;
+> if ((took & 15) == LEFT && took >> 4 == 0) s->guests = 0;
+
+sockets3: one that nobody takes stays open
+components/sockets3.c
+< if (took >> 4 == 0) dropTcp(s->guest);
+> if (took >> 4 < 0) dropTcp(s->guest);
+
+sockets3: nobody wakes the thread whose answer was taken
+components/sockets3.c
+< join(bell.writes, s->set); leaveGuests(bell.reads);
+> join(bell.writes, 0); leaveGuests(bell.reads);

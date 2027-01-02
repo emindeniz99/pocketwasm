@@ -37,6 +37,7 @@ def commands(kind, program, copy):
         # Where the machine has no IPv6, version 4 stands for it. The official tests come last, for they take longest.
         return [[project / "test/Sockets/six.sh", "dotnet", program, "door", sockets / "door.wasm"],
                 [project / "test/Sockets/six.sh", "dotnet", program, "run", project / "test/Sockets/programs/talks.txt", sockets / "talks.wasm", sockets / "wasi2.wasm", sockets / "wasi3.wasm", copy / "sockets3.wasm"],
+                ["dotnet", program, "any", "1", "300", sockets / "any.wasm", sockets / "wasi2.wasm", sockets / "wasi3.wasm", copy / "sockets3.wasm"],
                 [project / "test/Sockets/six.sh", "dotnet", copy / "official/programs.dll", programs[0], programs[1], copy / "wasi3.wasm", programs[3], copy / "files", "3-sockets-"]]
     if kind == "components":
         two, three, wanted = [copy / "wasi2http.wasm"], [http / "wasi2.wasm", http / "wasi3.wasm", copy / "http3.wasm"], project / "test/WasiHttp/programs/rust/asks.txt"

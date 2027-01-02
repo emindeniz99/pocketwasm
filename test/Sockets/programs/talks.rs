@@ -53,6 +53,25 @@ fn main() -> std::io::Result<()> {
     print!("{text}");
     println!("the guest: {}", from == guest.local_addr()?);
 
+    // One knocks before anybody asks for guests, and the next one while the first is served. The plugin lets them in, and waits with each until the program takes it.
+    let listens = {
+        let early = TcpStream::connect(listens.local_addr()?)?;
+        std::thread::sleep(Duration::from_millis(300));
+        let (mut host, _) = listens.accept()?;
+        let next = TcpStream::connect(listens.local_addr()?)?;
+        std::thread::sleep(Duration::from_millis(300));
+        host.write_all(b"early")?;
+        println!("the early one: {}", (&early).read(&mut [0; 9])?);
+        listens.accept()?;
+        println!("the next one: {}", (&next).read(&mut [0])?);
+        // A program goes, and somebody knocks. Nobody is in its place then.
+        let (at, _guest) = (listens.local_addr()?, TcpStream::connect(listens.local_addr()?)?);
+        std::thread::sleep(Duration::from_millis(300));
+        drop(listens);
+        println!("closed: {:?}", TcpStream::connect(at).unwrap_err().kind());
+        TcpListener::bind("127.0.0.1:0")?
+    };
+
     // Somebody waits for an answer, gives up and goes. The other side hears it, though nothing ever came.
     let guest = TcpStream::connect(listens.local_addr()?)?;
     let (mut host, _) = listens.accept()?;
