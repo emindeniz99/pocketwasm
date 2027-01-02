@@ -6,6 +6,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 - [A connection that stays open](2027-01-02-a-connection-that-stays-open.md)
 - [Two requests in one frame: the second one waits](2027-01-02-two-requests-in-one-frame.md)
+- [What no download brings](2027-01-02-what-no-download-brings.md)
 
 ## 2027-01-01
 
