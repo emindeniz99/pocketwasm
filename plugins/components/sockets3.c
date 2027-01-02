@@ -69,8 +69,9 @@ typedef struct Socket {
 	// The handle of the program and each stream have a share in it.
 	int id, users, state, backlog;
 	u8 isUdp, six, sends, receives, isNamed;
-	// The stream of those who come, as long as a thread does not write there.
-	u32 guests;
+	// One that listens: the stream of those who come, as long as the program has the other end. And the handle of one that the program did not take yet, with the set where the thread waits for that, and what sweep found there.
+	u32 guests, guest, set;
+	int took;
 	Address own, other;
 	int options[8]; // What the program said, or -1: the place is the number of the setting at the door.
 } Socket;
@@ -81,14 +82,30 @@ IMPORT(MINE, "[resource-new]udp-socket") int newUdp(Socket *s);
 
 static void shut(Socket *s) { if (s->id) doorClose(s->id); s->id = 0; s->state = CLOSED; }
 
-// Whether the program let go of the stream of a socket that listens. Writing nothing, and taking that back, says it at once.
-IMPORT(MINE, "[async-lower][stream-write-0]" TCP "listen") int putGuestAside(u32 stream, void *from, u32 count);
+// Nothing here waits, for sweep uses it in the middle of a call of the program. And wasm-tools 1.264 makes one function of a write that waits and one that does not, so the thread waits at a set.
+IMPORT(MINE, "[stream-new-0]" TCP "listen") u64 newGuestsRaw(void);
+IMPORT(MINE, "[async-lower][stream-write-0]" TCP "listen") int putGuest(u32 stream, void *from, u32 count);
 IMPORT(MINE, "[stream-cancel-write-0]" TCP "listen") int takeGuestBack(u32 stream);
+IMPORT(MINE, "[stream-drop-writable-0]" TCP "listen") void endGuests(u32 stream);
+IMPORT(MINE, "[stream-drop-readable-0]" TCP "listen") void leaveGuests(u32 stream);
+BUILTIN("[waitable-set-wait]") int waitAt(u32 set, u32 *event);
+PAIR(newGuests)
+enum { NOT_YET = -1, LEFT = 1, TAKEN_BACK = 2 };
+
+// Whether the program let go of the stream of a socket that listens. A write that is taken back says it at once.
 static int isLeft(Socket *s) {
 	if (!s->guests) return 0;
-	int r = putGuestAside(s->guests, result, 0);
-	if (r == -1) r = takeGuestBack(s->guests);
-	if ((r & 15) != 1) return 0;
+	if (s->set) join(s->guests, 0);
+	int r = s->set ? NOT_YET : putGuest(s->guests, result, 0);
+	if (r == NOT_YET) r = takeGuestBack(s->guests);
+	if (s->set && r == TAKEN_BACK) { putGuest(s->guests, &s->guest, 1); join(s->guests, s->set); return 0; }
+	if (s->set) {
+		// The answer for which the thread waits is here now. So something else wakes it: a stream that somebody leaves.
+		Pair bell = newGuests();
+		putGuest(bell.writes, result, 0); join(bell.writes, s->set); leaveGuests(bell.reads);
+		s->took = r; s->set = 0;
+	}
+	if ((r & 15) != LEFT) return 0;
 	s->guests = 0;
 	return 1;
 }
@@ -383,9 +400,6 @@ CALLBACK(NAMES, "resolve-addresses", resolveMore)
 
 // ---- streams: each has a thread, which waits for the program and for the app
 
-IMPORT(MINE, "[stream-new-0]" TCP "listen") u64 newGuestsRaw(void);
-IMPORT(MINE, "[stream-write-0]" TCP "listen") int putGuest(u32 stream, void *from, u32 count);
-IMPORT(MINE, "[stream-drop-writable-0]" TCP "listen") void endGuests(u32 stream);
 IMPORT(MINE, "[stream-new-0]" TCP "receive") u64 newBytesRaw(void);
 IMPORT(MINE, "[stream-write-0]" TCP "receive") int putBytes(u32 stream, void *from, u32 count);
 IMPORT(MINE, "[stream-drop-writable-0]" TCP "receive") void endBytes(u32 stream);
@@ -394,7 +408,7 @@ IMPORT(MINE, "[stream-drop-readable-0]" TCP "send") void leaveBytes(u32 stream);
 IMPORT(MINE, "[future-new-1]" TCP "send") u64 newEndRaw(void);
 IMPORT(MINE, "[future-write-1]" TCP "send") int putEnd(u32 future, void *from);
 IMPORT(MINE, "[future-drop-writable-1]" TCP "send") void leaveEnd(u32 future);
-PAIR(newGuests) PAIR(newBytes) PAIR(newEnd)
+PAIR(newBytes) PAIR(newEnd)
 
 enum { STACK = 2048, PAGE = (1 << 16) - 8, ROOM = PAGE - STACK };
 #define BUFFER(f) ((u8 *)(f) + STACK)
@@ -468,23 +482,40 @@ T_(TCP "receive") void *tcpReceive(Socket *s) {
 	return result;
 }
 
+// Gives the program one that came, and waits until it took it.
+static __attribute__((noinline)) void letIn(Flow *f, Socket *one) {
+	Socket *s = f->s;
+	int aside;
+	s->guest = newTcp(one);
+	int took = putGuest(s->guests, &s->guest, 1);
+	if (took == NOT_YET) {
+		u32 set = s->set = newSet();
+		join(s->guests, set);
+		ASIDE(waitAt(set, f->said));
+		join(f->said[0], 0);
+		dropSet(set);
+		if (s->set) { took = f->said[1]; s->set = 0; } else { took = s->took; endGuests(f->said[0]); }
+	}
+	// It can take one and leave the stream before this goes on. A write would be an error then.
+	if ((took & 15) == LEFT) s->guests = 0;
+	if (took >> 4 == 0) dropTcp(s->guest);
+}
 static __attribute__((noinline)) void acceptAll(Flow *f) {
 	int aside, wrong = 0;
-	u32 handle;
 	// sweep may have closed it.
 	while (wrong < 100 && f->s->guests && !isLeft(f->s)) {
 		int r = doorAccept(f->s->id);
 		if (r > 0) {
 			Socket *s = newSocket(r, 0, f->s->six, CONNECTED);
 			__builtin_memcpy(s->options, f->s->options, sizeof s->options);
-			f->said[0] = handle = newTcp(s);
-			wrong = f->s->guests = 0;
-			if (ASIDE(putGuest(f->stream, &f->said, 1)) >> 4 == 0) { dropTcp(handle); break; }
-			f->s->guests = f->stream;
+			wrong = 0;
+			letIn(f, s);
 		} else if (r == NOT_NOW) READY(READS_, SHORT);
 		// One that gave up before it was let in is no reason to end, and too many at once are none either. Nobody can write here, so this only waits.
 		else { if (r != -10024) wrong++; READY(WRITES_, SHORT); }
 	}
+	// Its number goes to another stream.
+	f->s->guests = 0;
 	endGuests(f->stream);
 	finish(f, -1);
 }

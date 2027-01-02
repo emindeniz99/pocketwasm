@@ -5,6 +5,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 ## 2027-01-02
 
 - [A connection that stays open](2027-01-02-a-connection-that-stays-open.md)
+- [A write that did not wait](2027-01-02-a-write-that-did-not-wait.md)
 - [Joining in every app: what was looked at](2027-01-02-joining-in-every-app.md)
 - [The beta of Unity 7: what works and what does not](2027-01-02-the-beta-of-unity-7.md)
 - [The trial without a hand: what GitHub's machines and rented phones could do](2027-01-02-the-trial-without-a-hand.md)

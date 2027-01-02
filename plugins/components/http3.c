@@ -23,8 +23,6 @@ IMPORT(TYPE, "[stream-read-0][static]request.new") int getBody(u32 stream, void 
 IMPORT(TYPE, "[stream-drop-readable-0][static]request.new") void leaveBody(u32 stream);
 IMPORT(TYPE, "[stream-new-1][static]request.consume-body") u64 newBodyRaw(void);
 IMPORT(TYPE, "[stream-write-1][static]request.consume-body") int putBody(u32 stream, void *from, u32 count);
-IMPORT(TYPE, "[async-lower][stream-write-1][static]request.consume-body") int tryBody(u32 stream, void *from, u32 count);
-IMPORT(TYPE, "[stream-cancel-write-1][static]request.consume-body") int cancelBody(u32 stream);
 IMPORT(TYPE, "[stream-drop-writable-1][static]request.consume-body") void endBody(u32 stream);
 IMPORT(TYPE, "[future-read-1][static]request.new") int getTrailers(u32 future, void *to);
 IMPORT(TYPE, "[future-drop-readable-1][static]request.new") void leaveTrailers(u32 future);
@@ -68,15 +66,14 @@ static void settle(u32 sent, int e) {
 	later(newThread(settleThread, f));
 }
 
-// Whether the program let go of its end, as the low bits of what a write says. Nobody tells a writer that has nothing to write, so it writes nothing, and takes that back.
-static int isLeft(u32 stream) { int r = tryBody(stream, 0, 0); return r == -1 ? cancelBody(stream) & 1 : r; }
 // How long a request goes on at most that nobody reads any more.
 enum { LOOKS = 200000000 };
 
 static __attribute__((noinline)) void writeBody(Flow *f) {
 	int aside, r = 0, said = 0;
 	for (u32 at = 0; (said & 15) == 0 && (r = httpRead(f->id, 1, at, BUFFER(f), ROOM)) != 0;) {
-		if (r == NONE) { ASIDE((httpMore(f->id, LOOKS), 0)); said = isLeft(f->stream); continue; }
+		// Nobody tells a writer that has nothing to write that the program went away. Writing nothing does, and waits until it goes or wants more.
+		if (r == NONE) { ASIDE((httpMore(f->id, LOOKS), 0)); said = ASIDE(putBody(f->stream, BUFFER(f), 0)); continue; }
 		if (r < 0) break;
 		at += r;
 		for (int done = 0; done < r && (said & 15) == 0; done += said >> 4) said = ASIDE(putBody(f->stream, BUFFER(f) + done, r - done));
