@@ -1,0 +1,132 @@
+// Two requests in one frame to a server in the same app that answers after 300 ms. When does the second one come? No PocketWasm here.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public sealed class Pair : MonoBehaviour
+{
+    sealed class Any : CertificateHandler
+    {
+        protected override bool ValidateCertificate(byte[] data) => true;
+    }
+
+    static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    static readonly List<long> came = new List<long>(), connected = new List<long>();
+    static string wrong = "";
+    string report;
+
+    [RuntimeInitializeOnLoadMethod]
+    static void Begin() => new GameObject("Pair").AddComponent<Pair>();
+
+    static int Serve(X509Certificate2 tls, bool keep)
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        new Thread(() => { for (; ; ) { TcpClient c = l.AcceptTcpClient(); long at = clock.ElapsedMilliseconds; new Thread(() => Talk(c, tls, at, keep)) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
+        return ((IPEndPoint)l.LocalEndpoint).Port;
+    }
+
+    static void Talk(TcpClient c, X509Certificate2 tls, long at, bool keep)
+    {
+        try
+        {
+            using (c)
+            {
+                Stream s = c.GetStream();
+                if (tls != null) { var t = new SslStream(s); t.AuthenticateAsServer(tls); s = t; }
+                do
+                {
+                    var head = new StringBuilder();
+                    while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal)) { int b = s.ReadByte(); if (b < 0) return; head.Append((char)b); }
+                    bool slow = head.ToString().StartsWith("GET /slow", StringComparison.Ordinal);
+                    if (slow) { lock (came) { came.Add(clock.ElapsedMilliseconds); connected.Add(at); } Thread.Sleep(300); }
+                    byte[] a = Encoding.ASCII.GetBytes("HTTP/1.1 200 X\r\nConnection: " + (keep ? "keep-alive" : "close") + "\r\nContent-Length: 2\r\n\r\nok");
+                    s.Write(a, 0, a.Length); s.Flush();
+                }
+                while (keep);
+            }
+        }
+        catch (Exception e) { if (!keep) lock (came) wrong = e.GetType().Name + ": " + e.Message; }
+    }
+
+    static UnityWebRequestAsyncOperation Ask(string url, bool forced = false, bool any = true)
+    {
+        var q = new UnityWebRequest(url, "GET") { downloadHandler = new DownloadHandlerBuffer(), timeout = 15 };
+        if (any) q.certificateHandler = new Any();
+        if (forced) q.httpForcedVersion = HttpForcedVersion.HTTP1_1;
+        return q.SendWebRequest();
+    }
+
+    void Say(string s) { File.AppendAllText(report, s + "\n"); Debug.Log("PAIR " + s); }
+
+    IEnumerator Start()
+    {
+        Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        report = Application.persistentDataPath + "/pair.txt"; File.Delete(report);
+        Say(SystemInfo.deviceModel + ", " + SystemInfo.operatingSystem + ", Unity " + Application.unityVersion);
+        X509Certificate2 tls = null;
+        try { tls = new X509Certificate2(Resources.Load<TextAsset>("test").bytes, "test"); } catch (Exception e) { Say("no https: " + e.Message); }
+        int one = Serve(tls, false), open = Serve(tls, true);
+        foreach (int count in new[] { 2, 8 })
+            foreach (bool kept in new[] { false, true })
+                foreach (bool forced in new[] { false, true })
+                {
+                    var all = new StringBuilder(); int bad = 0;
+                    for (int i = 0; i < 10; i++)
+                    {
+                        lock (came) { came.Clear(); connected.Clear(); }
+                        long start = clock.ElapsedMilliseconds; var qs = new List<UnityWebRequestAsyncOperation>();
+                        for (int n = 0; n < count; n++) qs.Add(Ask("https://127.0.0.1:" + (kept ? open : one) + "/slow/" + n, forced));
+                        foreach (var q in qs) { yield return q; if (q.webRequest.responseCode != 200) { bad++; wrong += " " + q.webRequest.error; } q.webRequest.Dispose(); }
+                        long took = clock.ElapsedMilliseconds - start;
+                        lock (came) { all.Append(" | "); for (int n = 0; n < came.Count; n++) all.Append(n > 0 ? "," : "").Append(came[n] - came[0]); all.Append(" all ").Append(took).Append(" conns ").Append(new HashSet<long>(connected).Count); }
+                        yield return new WaitForSecondsRealtime(0.05f);
+                    }
+                    Say(count + " at once, server " + (kept ? "keeps" : "closes") + ", " + (forced ? "FORCED HTTP/1.1" : "not forced") + ", failed " + bad + "; arrivals, ms:" + all + (wrong == "" ? "" : " [" + wrong + "]")); wrong = "";
+                }
+        // A real server with a real certificate that speaks HTTP/1.1 only, without a CertificateHandler: first/second answered after, ms
+        foreach (bool any in new[] { false, true })
+            foreach (bool forced in new[] { false, true })
+            {
+                var times = new StringBuilder();
+                for (int i = 0; i < 8; i++)
+                {
+                    long start = clock.ElapsedMilliseconds, first = -1, second = -1;
+                    var a = Ask("https://sha256.badssl.com/?a", forced, any); var b = Ask("https://sha256.badssl.com/?b", forced, any);
+                    a.completed += x => first = clock.ElapsedMilliseconds - start; b.completed += x => second = clock.ElapsedMilliseconds - start;
+                    yield return a; yield return b; yield return null;
+                    times.Append(' ').Append(first).Append('/').Append(second).Append(a.webRequest.responseCode == 200 && b.webRequest.responseCode == 200 ? "" : "(" + a.webRequest.error + b.webRequest.error + ")");
+                    a.webRequest.Dispose(); b.webRequest.Dispose();
+                    yield return new WaitForSecondsRealtime(0.3f);
+                }
+                Say("real server, " + (any ? "with" : "no") + " CertificateHandler, " + (forced ? "FORCED HTTP/1.1" : "not forced") + ", ms:" + times);
+            }
+        // What forcing costs with a server that can do HTTP/2
+        foreach (bool forced in new[] { false, true })
+        {
+            var v = Ask("https://www.cloudflare.com/cdn-cgi/trace", forced, false); yield return v;
+            string spoke = "no answer: " + v.webRequest.error; foreach (string line in (v.webRequest.downloadHandler.text ?? "").Split('\n')) if (line.StartsWith("http=", StringComparison.Ordinal)) spoke = line;
+            v.webRequest.Dispose();
+            var times = new StringBuilder();
+            for (int i = 0; i < 6; i++)
+            {
+                long start = clock.ElapsedMilliseconds; var qs = new List<UnityWebRequestAsyncOperation>(); int bad = 0;
+                for (int n = 0; n < 8; n++) qs.Add(Ask("https://www.cloudflare.com/cdn-cgi/trace?" + i + "." + n, forced, false));
+                foreach (var q in qs) { yield return q; if (q.webRequest.responseCode != 200) bad++; q.webRequest.Dispose(); }
+                times.Append(' ').Append(clock.ElapsedMilliseconds - start).Append(bad > 0 ? "(" + bad + " failed)" : "");
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Say("server with HTTP/2, " + (forced ? "FORCED on HTTP/2" : "not forced") + ", spoke " + spoke + ", 8 small ones at once, all after ms:" + times);
+        }
+        Say("END");
+    }
+}
