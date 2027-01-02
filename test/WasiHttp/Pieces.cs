@@ -3,6 +3,7 @@ using System;
 using System.Text;
 using System.Threading;
 using PocketWasm;
+using Thread = System.Threading.Thread;
 
 static partial class Program
 {

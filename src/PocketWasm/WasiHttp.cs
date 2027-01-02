@@ -679,7 +679,7 @@ namespace PocketWasm
             return imports;
         }
 
-        // The bytes of its body.
+        // The bytes of its bodies. A body is read once, from its begin to its end.
         void LetGo(One one)
         {
             held -= one.Length;

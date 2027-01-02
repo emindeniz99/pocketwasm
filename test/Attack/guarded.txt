@@ -61,6 +61,8 @@ src/PocketWasm/Switching.cs | Array.Copy(c.ValuesHigh, 0, high, at, c.Values.Len
 src/PocketWasm/Switching.cs | Array.Copy(Stack, at, Stack, to, k);
 src/PocketWasm/Switching.cs | Array.Copy(high, at, high, to, k);
 src/PocketWasm/Wasi.cs | Array.Copy(Guid.NewGuid().ToByteArray(), 0, r, i, Ints.Min(6, count - i));
+src/PocketWasm/WasiHttp.cs | Array.Copy(one.Body, one.From, larger, 0, one.Length);
+src/PocketWasm/WasiHttp.cs | Array.Copy(more, 0, one.Body, end, more.Length);
 src/PocketWasm/WasiHttp.cs | more.CopyTo(new Span<byte>(one.Body, one.Length, more.Length));
 src/PocketWasm/WasiHttp.cs | Array.Copy(one.Body, content = new byte[one.Length], one.Length);
 src/PocketWasm.Components/ComponentFile.cs | Array.Copy(bytes, from, file, 0, size);
