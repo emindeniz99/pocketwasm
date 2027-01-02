@@ -192,7 +192,8 @@ namespace WasmTrial
                 New("converted"),
                 In("programs-known.txt"),
                 In("plugins/wasi3.wasm"),
-                In("plugins/tests.wasm")
+                In("plugins/tests.wasm"),
+                In("plugins/sockets3.wasm")
             );
             yield return Test(
                 "tasks without end",
