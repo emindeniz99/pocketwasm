@@ -1,0 +1,122 @@
+// Two requests in one frame to a server in the same app that answers after 300 ms. When does the second one come? No PocketWasm here.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public sealed class Pair : MonoBehaviour
+{
+    sealed class Any : CertificateHandler
+    {
+        protected override bool ValidateCertificate(byte[] data) => true;
+    }
+
+    static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    static readonly List<long> came = new List<long>(), connected = new List<long>();
+    static string wrong = "";
+    string report;
+
+    [RuntimeInitializeOnLoadMethod]
+    static void Begin() => new GameObject("Pair").AddComponent<Pair>();
+
+    static int Serve(X509Certificate2 tls, bool keep)
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        new Thread(() => { for (; ; ) { TcpClient c = l.AcceptTcpClient(); long at = clock.ElapsedMilliseconds; new Thread(() => Talk(c, tls, at, keep)) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
+        return ((IPEndPoint)l.LocalEndpoint).Port;
+    }
+
+    static void Talk(TcpClient c, X509Certificate2 tls, long at, bool keep)
+    {
+        try
+        {
+            using (c)
+            {
+                Stream s = c.GetStream();
+                if (tls != null) { var t = new SslStream(s); t.AuthenticateAsServer(tls); s = t; }
+                do
+                {
+                    var head = new StringBuilder();
+                    while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal)) { int b = s.ReadByte(); if (b < 0) return; head.Append((char)b); }
+                    bool slow = head.ToString().StartsWith("GET /slow", StringComparison.Ordinal);
+                    if (slow) { lock (came) { came.Add(clock.ElapsedMilliseconds); connected.Add(at); } Thread.Sleep(300); }
+                    byte[] a = Encoding.ASCII.GetBytes("HTTP/1.1 200 X\r\nConnection: " + (keep ? "keep-alive" : "close") + "\r\nContent-Length: 2\r\n\r\nok");
+                    s.Write(a, 0, a.Length); s.Flush();
+                }
+                while (keep);
+            }
+        }
+        catch (Exception e) { if (!keep) lock (came) wrong = e.GetType().Name + ": " + e.Message; }
+    }
+
+    static UnityWebRequestAsyncOperation Ask(string url)
+    {
+        var q = new UnityWebRequest(url, "GET") { downloadHandler = new DownloadHandlerBuffer(), timeout = 10, certificateHandler = new Any() };
+        return q.SendWebRequest();
+    }
+
+    void Say(string s) { File.AppendAllText(report, s + "\n"); Debug.Log("PAIR " + s); }
+
+    IEnumerator Start()
+    {
+        Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        report = Application.persistentDataPath + "/pair.txt"; File.Delete(report);
+        Say(SystemInfo.deviceModel + ", " + SystemInfo.operatingSystem + ", Unity " + Application.unityVersion);
+        X509Certificate2 tls = null;
+        try { tls = new X509Certificate2(Resources.Load<TextAsset>("test").bytes, "test"); } catch (Exception e) { Say("no https: " + e.Message); }
+        foreach (string kind in new[] { "http", "https" })
+        {
+            if (kind == "https" && tls == null) continue;
+            X509Certificate2 use = kind == "https" ? tls : null;
+            int one = Serve(use, false), other = Serve(use, false), open = Serve(use, true), open2 = Serve(use, true);
+            foreach (string way in new[] { "same server", "same server, a frame between", "two names", "two ports", "kept open", "kept open, after one" })
+            {
+                string home = kind + "://127.0.0.1:" + (way == "kept open" ? open : way == "kept open, after one" ? open2 : one), second = way == "two names" ? kind + "://localhost:" + one : way == "two ports" ? kind + "://127.0.0.1:" + other : home;
+                int waits = 0, bad = 0, pairs = 0; var all = new StringBuilder();
+                for (int i = 0; i < 20; i++)
+                {
+                    lock (came) { came.Clear(); connected.Clear(); }
+                    if (way == "kept open, after one") { var x = Ask(home + "/quick"); yield return x; x.webRequest.Dispose(); }
+                    long start = clock.ElapsedMilliseconds;
+                    var a = Ask(home + "/slow/1"); if (way == "same server, a frame between") yield return null; var b = Ask(second + "/slow/2");
+                    yield return a; yield return b;
+                    long took = clock.ElapsedMilliseconds - start;
+                    if (a.webRequest.responseCode != 200 || b.webRequest.responseCode != 200) { bad++; wrong += " " + a.webRequest.error + b.webRequest.error; }
+                    a.webRequest.Dispose(); b.webRequest.Dispose();
+                    lock (came) if (came.Count == 2) { pairs++; long gap = came[1] - came[0]; if (gap > 150) waits++; all.Append(' ').Append(gap).Append('/').Append(took); }
+                    yield return new WaitForSecondsRealtime(0.05f);
+                }
+                Say(kind + ", " + way + ": waited " + waits + " of " + pairs + ", failed " + bad + "; gap/together, ms:" + all + (wrong == "" ? "" : " [" + wrong + "]")); wrong = "";
+            }
+        }
+        // Which HTTP does Unity speak with a server that can do HTTP/2? Only that one line of the answer is kept.
+        var v = Ask("https://www.cloudflare.com/cdn-cgi/trace"); yield return v;
+        string spoke = "no answer: " + v.webRequest.error; foreach (string line in (v.webRequest.downloadHandler.text ?? "").Split('\n')) if (line.StartsWith("http=", StringComparison.Ordinal)) spoke = line;
+        Say("Unity spoke " + spoke); v.webRequest.Dispose();
+        // A server on the internet that speaks HTTP/2 and answers after a second. Only the app's own clock sees it.
+        const string two = "https://httpbingo.org/delay/1";
+        var times = new StringBuilder(); int late = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            long start = clock.ElapsedMilliseconds, first = 0, second = 0;
+            var a = Ask(two + "?a=" + i); var b = Ask(two + "?b=" + i);
+            a.completed += x => first = clock.ElapsedMilliseconds - start; b.completed += x => second = clock.ElapsedMilliseconds - start;
+            yield return a; yield return b;
+            if (second - first > 500 || first - second > 500) late++;
+            times.Append(' ').Append(first).Append('/').Append(second).Append(a.webRequest.responseCode == 200 && b.webRequest.responseCode == 200 ? "" : "(" + a.webRequest.responseCode + "," + b.webRequest.responseCode + " " + a.webRequest.error + ")");
+            a.webRequest.Dispose(); b.webRequest.Dispose();
+            yield return new WaitForSecondsRealtime(0.3f);
+        }
+        Say("HTTP/2, both in one frame: one came more than 500 ms after the other " + late + " of 10; first/second answered after, ms:" + times);
+        Say("END");
+    }
+}
