@@ -1645,6 +1645,11 @@ Joiner.cs
 < one.Bytes += ((Memory)memories[i]).Counts;
 > ;
 
+an object that a joined module gave away keeps its memory
+Joiner.cs
+< boxedBy[i] = null;
+> boxedBy[i] = boxedBy[i];
+
 a tag of a joined module stays counted
 Externs.cs
 < store.Making(64L);

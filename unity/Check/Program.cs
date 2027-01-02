@@ -2365,6 +2365,7 @@ static class Program
         Lines();
     }
 
+#if !WASM_NO_JOIN
     static string Ends(Action a)
     {
         try
@@ -2377,6 +2378,7 @@ static class Program
             return e.Kind + "";
         }
     }
+#endif
 
     static void Anew()
     {
@@ -3785,6 +3787,10 @@ static class Program
         new Shop { Gold = 21 }.AddTo(b.Imports);
         Frames(1);
         Is("and what a guest joined to itself is a part of it", b.Call("both") + b.Error, 21021);
+        b = Make("guest-joins-other");
+        new Shop { Gold = 21 }.AddTo(b.Imports);
+        Frames(1);
+        Is("but not with a memory of its own", Ends(() => b.Call("both")) + b.Error, "Trap");
 #endif
 #if UNITY_EDITOR
         GuestFilesTests();

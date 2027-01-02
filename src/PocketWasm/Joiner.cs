@@ -256,6 +256,10 @@ namespace PocketWasm
                 return false;
             if (one.Made == caller)
                 return true;
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // For looking at each in Part.
+            Spend(boxes);
+#endif
 #if WASM_COMPILED
             if (compiled > 0)
                 return true;
@@ -333,6 +337,12 @@ namespace PocketWasm
                     if (memories[i] != null)
                         one.Bytes += ((Memory)memories[i]).Counts;
             Charge(-one.Bytes);
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // The list of objects that went out would keep the instance, and nobody counts that.
+            for (int i = 0; one.Made != null && i < boxes; i++)
+                if (boxedBy[i] == one.Made)
+                    boxedBy[i] = null;
+#endif
 #if !WASM_NO_GC
             Remove(one.Made);
 #endif

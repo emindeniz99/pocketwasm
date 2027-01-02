@@ -9,7 +9,7 @@ static class JoinDoor
 {
     static Action<bool, string> check;
 
-    // join(at, length), leave(id) and call(i, x), which calls place i of the table. "table", "memory", "add" and the variable "stack" are for what it joins.
+    // join(at, length), leave(id) and call(i, x), which calls place i of the table. notes(at, length) writes at 0 what join gives. "table", "memory", "add" and the variable "stack" are for what it joins.
     static byte[] Maker()
     {
         return new Build()
@@ -34,6 +34,9 @@ static class JoinDoor
             .Export("error", 0, 5)
             .Export("call", 0, 6)
             .Export("add", 0, 7)
+            .Type("ii", "")
+            .Function(2, null, 0x41, 0, 0x20, 0, 0x20, 1, 0x10, 0, 0x36, 2, 0)
+            .Export("notes", 0, 8)
             .Bytes();
     }
 
@@ -85,6 +88,9 @@ static class JoinDoor
         check = to;
         Refused();
         Own();
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+        Given();
+#endif
         Nested();
         Function();
 #if !WASM_NO_SNAPSHOTS
@@ -125,10 +131,26 @@ static class JoinDoor
             one.Call("leave", 0) == 0 && one.Call("leave", 1) == 0 && End(() => one.Call("leave", 1)) == "Trap",
             "leave says how many still wait"
         );
+        // At place 3 what lets go of its own module.
+        Hand(
+            one,
+            new Build()
+                .Type("i", "i")
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Add(2, "env", "leave", 0, 0)
+                .Function(0, null, 0x20, 0, 0x10, 0)
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 1)
+                .Bytes()
+        );
+        check(one.Call("call", 3, 1) == 1 && one.Call("leave", 0) == 0, "and that one waits whose function runs");
         // Too many steps are no answer: the call is over.
         store = new Store(new Limits { Fuel = 2000, Bytes = 4 << 20 });
         one = Make(store);
         check(End(() => Hand(one, Plus(4).Add(0, "x", new byte[500]).Bytes())) == "Limit", "a join without the steps");
+        check(
+            End(() => one.Call("notes", 1000, 300)) == "Limit" && one.Memory.ReadInt(0) == 0,
+            "and nobody hears an answer"
+        );
 
         // What a start function runs into is an error of the plugin, and no answer.
         one = Make(null);
@@ -204,6 +226,30 @@ static class JoinDoor
         var plain = new Instance(new Module(Maker()), new Joiner().AddTo(new Imports()), store);
         check(Hand(plain, Plus(3).Bytes()) > 0 && plain.Call("call", 3, 1) == 4, "another module of the same store");
     }
+
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+    // One of tools/lower gives an object of its own memory to the game and goes: that memory goes too, and not only for the limit.
+    static void Given()
+    {
+        var all = Lowered.AddTo(new Imports());
+        Instance one = Make(null, all);
+        byte[] gives = new Build()
+            .Type("i", "e")
+            .Type()
+            .Add(2, "lower", "box", 0, 0)
+            .Add(5, 0, 1)
+            .Function(1, null, 0x41, 0x7B, 0x10, 0, 0x1A)
+            .Add(8, 1)
+            .Add(11, 0, 0x41, 0, 0x0B, 1, 1)
+            .Bytes();
+        long before = GC.GetTotalMemory(true);
+        for (int i = 0; i < 500; i++)
+            one.Call("leave", Hand(one, gives));
+        long more = GC.GetTotalMemory(true) - before;
+        check(more < 4 << 20, "bytes that 500 memories left which nobody counts: " + more);
+        GC.KeepAlive(one);
+    }
+#endif
 
     // A joined module joins one too: with what its own maker gives, and that one can let go of it when the first is gone.
     static void Nested()
