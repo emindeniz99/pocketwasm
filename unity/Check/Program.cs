@@ -3780,6 +3780,12 @@ static class Program
         new Shop { Gold = 21 }.AddTo(b.Imports);
         Frames(1);
         Is("a class with [Guest]", b.Call("twice"), 42);
+#if !WASM_NO_JOIN
+        b = Make("guest-joins");
+        new Shop { Gold = 21 }.AddTo(b.Imports);
+        Frames(1);
+        Is("and what a guest joined to itself is a part of it", b.Call("both") + b.Error, 21021);
+#endif
 #if UNITY_EDITOR
         GuestFilesTests();
 #endif
