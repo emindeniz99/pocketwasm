@@ -14,7 +14,7 @@
 
 ## `new string('\0', n)` holds old memory
 
-With IL2CPP of 7000.0.0b2 it gives n letters of whatever stood there before, in place of n zeros. It was so with each length tried, 100 to 8,388,608 letters, and nearly each time. Unity 6000.7.1f1 on the Moto gives zeros, up to the 524,288 letters that had run when the time was over.
+With IL2CPP of 7000.0.0b2 it gives n letters of whatever stood there before, in place of n zeros. It was so with each length tried, 100 to 8,388,608 letters, and nearly each time. Unity 6000.7.1f1 on the Moto gives zeros, up to the 524,288 letters that had run when the time was over. **It is not new in Unity 7:** later the same day [the list of known faults](../../unity/Trial/known.txt) found it with 2022.3.62f3 too, on both devices, and not with 2021.3.45f2, 6000.3.31f1 and 6000.7.1f1.
 
 [The smallest program](2027-01-02-the-beta-of-unity-7/Zeros.cs.txt) says "200 of 200 letters are not zero" on the Moto. [The one that looked at all lengths](2027-01-02-the-beta-of-unity-7/Clean.cs.txt) fills and drops texts and arrays and looks at new ones, and [these are its lines](2027-01-02-the-beta-of-unity-7/clean.txt).
 

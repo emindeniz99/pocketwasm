@@ -479,6 +479,10 @@ namespace WasmTrial
             TcpListener server = Listens(out int port);
             using (Socket s = Tcp())
             {
+#if UNITY_7000_0_OR_NEWER && UNITY_IOS && !UNITY_EDITOR
+                // SO_NOSIGPIPE: without it the fault write-ends-app ends the trial here.
+                s.SetRawSocketOption(0xFFFF, 0x1022, BitConverter.GetBytes(1));
+#endif
                 s.Connect(new IPEndPoint(IPAddress.Loopback, port));
                 Socket other = server.AcceptSocket();
                 other.LingerState = new LingerOption(true, 0);
