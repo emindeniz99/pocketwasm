@@ -176,16 +176,16 @@ namespace PocketWasm
         public Instance Caller,
             Made;
         public long Bytes;
-        public readonly Numbers Functions = new Numbers(),
-            Tables = new Numbers(),
-            Globals = new Numbers();
+        public readonly PlaceList Functions = new PlaceList(),
+            Tables = new PlaceList(),
+            Globals = new PlaceList();
 
         // Starts: it is made, and its start function begins.
         public bool Starts,
             Leaves;
     }
 
-    sealed class Numbers
+    sealed class PlaceList
     {
         public int[] All = new int[4];
         public int Count;
@@ -204,8 +204,8 @@ namespace PocketWasm
         Joined joining;
 
         // Places of tables and variables that went with a joined module. Only another joined one takes them: the numbers of any other module follow each other, and compiled code counts on that.
-        readonly Numbers freeTables = new Numbers(),
-            freeGlobals = new Numbers();
+        readonly PlaceList freeTables = new PlaceList(),
+            freeGlobals = new PlaceList();
 
         internal long Rest
         {
@@ -348,7 +348,7 @@ namespace PocketWasm
         }
 
         // For a table or a variable of a joined module: the place of one that is gone, or -1.
-        int Again(Numbers its, Numbers free)
+        int Again(PlaceList its, PlaceList free)
         {
             if (its == null || free.Count == 0)
                 return -1;
