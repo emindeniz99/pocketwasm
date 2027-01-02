@@ -49,6 +49,8 @@ for one in 1: 2:unreachable; do
   (func (export \"leave\") (param i32) (result i32) (call \$leave (local.get 0))) (func (export \"call\") (param i32 i32) (result i32) (call_indirect (type \$f) (local.get 1) (local.get 0))) (func (export \"sum\") (result i32) (global.get \$sum)) (func (export \"prepare\") (drop (call \$plus)))
   (func (export \"frame\") (local \$id i32) (local.set \$id (call \$plus)) (global.set \$sum (call_indirect (type \$f) (global.get \$sum) (i32.const 3))) (drop (call \$leave (local.get \$id))) ${one#*:}))"
   node "$here/../../tools/sign.mjs" about joins "${one%:*}" "$out/plain.wasm" "$out/joins${one%:*}.wasm" > /dev/null; done
+# A language that translates its programs on the device: test/Later.
+"$here/../../samples/joins/build.sh" "$out/language.wasm" "$here/../../test/Later/files/language.c"
 # A program that asks the component for its own functions alone.
 wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
   (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))

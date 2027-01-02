@@ -7,6 +7,7 @@
 typedef unsigned char byte;
 IMPORT(join) int join(const byte *module, int length);
 IMPORT(leave) int leave(int id);
+IMPORT(HAS-join) int has_join(void);
 IMPORT(error) int join_error(char *text, int size);
 
 enum { MAX_NODES = 4000, MAX_FUNCTIONS = 16, MAX_LOCALS = 32, MAX_PARAMS = 4 };
@@ -224,7 +225,8 @@ static int (*const volatile holes[MAX_FUNCTIONS])(void) = { EACH(PLACE) };
 // Translates the program and joins it. The length of the new module, or 0: then run() walks, or problem_text() says what is wrong.
 EXPORT(translate) int translate_all(void) {
   if (joined) return o - out;
-  if (problem || !function_count) return 0;
+  // In an app that joins nothing it walks.
+  if (problem || !function_count || !has_join()) return 0;
   o = out;
   for (int i = 0; i < 8; i++) emit("\0asm\1\0\0\0"[i]);
   // The types: number i takes i numbers and gives one.
@@ -248,8 +250,8 @@ EXPORT(translate) int translate_all(void) {
   end(at);
   if (problem) return 0;
   joined = join(out, o - out);
-  // Not in this app, or no room for it now: then it walks, and that is no problem of the program.
-  if (joined == -52 || joined == -48) return joined = 0;
+  // No room for it now: then it walks, and that is no problem of the program.
+  if (joined == -48) return joined = 0;
   if (joined < 0) { joined = 0; static char why[200]; int n = join_error(why, sizeof why - 1); why[n < 199 ? n : 199] = 0; problem = why; return 0; }
   return o - out;
 }

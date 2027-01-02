@@ -2202,7 +2202,27 @@ static class Program
             one.Imports.Add("game", "ask", ":i", c => 41);
             return one;
         }
-        WasmBehaviour b = make();
+        // A language that came later, and translates its programs on the device. Without the part it walks through them.
+        WasmBehaviour b = Make("language", "frame", "play");
+        Frames(100);
+        string said = Lines();
+        Is(
+            "a language that translates, " + said,
+            said.Contains(
+#if WASM_NO_JOIN
+                "language: this app joins nothing, so it walks"
+#else
+                " times as fast"
+#endif
+            )
+                + " "
+                + (b.Call("rounds") >= 99)
+                + " "
+                + b.Call("wrong")
+                + b.Error,
+            "True True 0"
+        );
+        b = make();
         Frames(1);
 #if WASM_NO_JOIN
         Is("without the part a module hears that", b.Call("has") + " " + (int)b.Call("plus") + Lines(), "0 -52");

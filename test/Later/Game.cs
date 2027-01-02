@@ -63,6 +63,9 @@ namespace LaterTests
                 http.AddTo(imports);
             new Stacks(store).AddTo(imports);
             Lowered.AddTo(imports);
+#if !WASM_NO_JOIN
+            new Joiner { Imports = imports }.AddTo(imports);
+#endif
             Own(imports);
             plugin = new Instance(new Module(file), imports, store);
             if (between != null)
