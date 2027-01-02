@@ -173,6 +173,11 @@ const shown = (page, language = 'ts') => page.locator(`pre.${language} [data-liv
   // The form writes its numbers into each of them, and each says how large it is.
   await set(keys, 90); await keys.check('.rules input[value="100"]'); for (const { id, name, size: [n, word] } of all) { is(`the form changes ${name} too`, await shown(keys, id) === text(id).replace(/\b1000\b/, '100').replace(/\b60\b/, '90'), await shown(keys, id)); const says = await keys.textContent(`.bytes.${id} b`); is(`${name} says how large it is`, says === (word === 'bytes' ? `${Buffer.byteLength(await shown(keys, id))} bytes` : `${n} ${word}`), says) }
   await keys.click('.ts [data-fold=wide]'); await keys.check('[data-live=language][value=py]'); is('lines that one unfolded are so in the next language too', await keys.isVisible('.py .folded.wide') && await keys.getAttribute('.py [data-fold=wide]', 'aria-expanded') === 'true', 'no'); await keys.context().close()
+  { // On a phone, and for each place on the screen that the button can have.
+    const hand = await open('', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+    for (const at of [60, 400, 780]) { const lies = () => hand.evaluate(() => Math.round(document.querySelector('.stage .langs').getBoundingClientRect().top)), fold = hand.locator('.ts [data-fold=narrow]'); await fold.evaluate((e, y) => scrollBy({ top: e.getBoundingClientRect().top - y, behavior: 'instant' }), at); const before = await lies(); await fold.tap(); await hand.waitForTimeout(200); const after = await lies(); is(`the lines open where one tapped, ${at} from the top`, before === after, `${before} -> ${after}`); await fold.tap() }
+    await hand.context().close()
+  }
 }
 if (hasGame) { // The game and the form, and nobody has touched it.
   await page.reload()

@@ -4,7 +4,8 @@
   --h2: clamp(1.7rem, 1.2rem + 2vw, 2.75rem); --h3: clamp(1.35rem, 1rem + 1.2vw, 1.85rem);
 }
 
-html { scroll-behavior: smooth; } .whole { white-space: nowrap; } .tint .who { background: var(--look-card); }
+/* Browsers hold what stands below still when something above opens, and so the lines that one wanted to read went up and away. */
+html { scroll-behavior: smooth; overflow-anchor: none; } .whole { white-space: nowrap; } .tint .who { background: var(--look-card); }
 h2 { max-width: 20ch; font: var(--look-title-weight) var(--h2)/1.05 var(--look-words); letter-spacing: var(--look-title-gap); text-wrap: balance; }
 
 /* Letters */
