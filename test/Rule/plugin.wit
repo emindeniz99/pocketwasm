@@ -1,0 +1,7 @@
+package game:plugin;
+
+world plugin {
+    import guest:garden/garden;
+    import guest:windows/windows;
+    export guest:event/event;
+}
