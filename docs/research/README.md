@@ -7,6 +7,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A connection that stays open](2027-01-02-a-connection-that-stays-open.md)
 - [The beta of Unity 7: what works and what does not](2027-01-02-the-beta-of-unity-7.md)
 - [Two requests in one frame: the second one waits](2027-01-02-two-requests-in-one-frame.md)
+- [What phones found in sockets and in answers that come in pieces](2027-01-02-what-the-phones-found.md)
 
 ## 2027-01-01
 
@@ -20,6 +21,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
 - [The event demo in a real Unity](2027-01-01-the-event-demo-in-unity.md)
 - [The third look before the release](2027-01-01-the-third-look-before-the-release.md)
+- [The website in Safari: what only Safari did](2027-01-01-the-website-in-safari.md)
 - [Tools that said "fine" and had not looked](2027-01-01-tools-that-say-fine.md)
 - [Topple and Sand in a real Unity](2027-01-01-topple-and-sand-in-unity.md)
 - [Two more games: a tower to knock over, and sand to sort](2027-01-01-two-more-games.md)
