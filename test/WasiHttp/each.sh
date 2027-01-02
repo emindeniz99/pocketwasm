@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # each.sh FOLDER: runs what run.sh made with the program APP, on .NET, Mono or as one of il2cpp. REAL=real: also with a server.
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; o="$1"; code=0; two="$o/wasi2http.wasm" three="$o/wasi2.wasm $o/wasi3.wasm $o/http3.wasm"
+here="$(cd "$(dirname "$0")" && pwd)"; o="$1"; code=0; before="$here/../Later/frozen/2026-12-31"; two="$o/wasi2http.wasm" three="$o/wasi2.wasm $o/wasi3.wasm $o/http3.wasm"
 $APP rules || code=1
 for one in fields request response; do $APP run fake "$o/http-$one.wasm" "$o/nothing.txt" $three || code=1; done
+# Plugins that players have already ask for whole answers, and a whole one has a limit.
+sed 's/^too large: .*/too large: error ErrorCode::HttpResponseBodySize/' "$here/programs/rust/asks.txt" > "$o/asks-before.txt"
 for how in fake ${REAL:-}; do
+  [ ! -f "$o/asks2.wasm" ] || { $APP run $how "$o/asks2.wasm" "$o/asks-before.txt" "$before/wasi2http.wasm" || code=1; $APP run $how "$o/asks3.wasm" "$o/asks-before.txt" "$o/wasi2.wasm" "$o/wasi3.wasm" "$before/http3.wasm" || code=1; }
+  [ ! -f "$o/pieces2.wasm" ] || { $APP run $how "$o/pieces2.wasm" "$here/programs/rust/pieces.txt" "$two" || code=1; $APP run $how "$o/pieces3.wasm" "$here/programs/rust/pieces.txt" $three || code=1; }
   [ ! -f "$o/asks2.wasm" ] || { $APP run $how "$o/asks2.wasm" "$here/programs/rust/asks.txt" "$two" || code=1; $APP run $how "$o/asks3.wasm" "$here/programs/rust/asks.txt" $three || code=1; }
   [ ! -f "$o/asks-js.wasm" ] || $APP run $how "$o/asks-js.wasm" "$here/programs/js/asks.txt" "$two" || code=1
 done

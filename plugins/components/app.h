@@ -85,6 +85,8 @@ static void drop(Node *n) { n->next = freeNodes; freeNodes = n; }
 static Node *keep(Node *file) { file->refs++; return file; }
 // A request of http2.c stands where a file does, for its streams.
 enum { EXCHANGE = 1 };
+// What reading a body says when nothing of it has come yet. No file says it.
+enum { NONE = -100 };
 #ifdef HTTP2
 static void endExchange(Node *n);
 #else

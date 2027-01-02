@@ -31,6 +31,8 @@ static partial class Program
         "state i:i",
         "read iiiii:i",
         "close i:",
+        "stream il:i",
+        "more il:",
         "wait l:",
         "answer i:",
     };
@@ -91,6 +93,13 @@ static partial class Program
             byte[] b = Encoding.UTF8.GetBytes(head);
             I.Memory.Write(0, b);
             return (int)I.Call("send", id, 0, b.Length, nanoseconds, body ? 1 : 0);
+        }
+
+        // More of the body as text, or the number when there is none.
+        public string Read(long id, int room = 40000)
+        {
+            int n = (int)I.Call("read", id, 1, 77, 2000, room);
+            return n > 0 && room > 0 ? I.Memory.Text(2000, n) : n + "";
         }
 
         // The URL that goes out, or the error.
@@ -421,7 +430,7 @@ static partial class Program
             long id = random.Next(1, 12);
             try
             {
-                switch (random.Next(8))
+                switch (random.Next(10))
                 {
                     case 0:
                         raw.I.Call("open");
@@ -437,7 +446,15 @@ static partial class Program
                         raw.I.Call("close", id);
                         break;
                     case 5:
-                        raw.I.Call("read", id, 1, 0, 40000, 40000);
+                        raw.I.Call("read", id, 1, 0, 40000, random.Next(2) == 0 ? 40000 : random.Next(9000));
+                        break;
+                    case 8:
+                        raw.I.Call("stream", id, random.Next(3) == 0 ? 0 : long.MaxValue);
+                        break;
+                    case 9:
+                        if (raw.Sent.Count > 0)
+                            raw.Sent[random.Next(raw.Sent.Count)]
+                                .Part?.Invoke(new WasiResponse { Status = 200, Body = new byte[random.Next(9000)] });
                         break;
                     case 6:
                         if (random.Next(200) == 0)
@@ -466,6 +483,216 @@ static partial class Program
         for (int i = 0; i < 4; i++)
             many += raw.Write(raw.I.Call("open"), i < 3 ? 16000 : 12000) + " ";
         Same(many + raw.Write(raw.I.Call("open"), 1), "0 0 0 0 -18", "the room for bodies in the end");
+    }
+
+    static WasiResponse Body(string text, int status = 0)
+    {
+        return new WasiResponse
+        {
+            Status = status,
+            Headers = new[] { "a", "b" },
+            Body = text == null ? null : Encoding.UTF8.GetBytes(text),
+        };
+    }
+
+    // An answer that the program takes as it comes.
+    static void InPieces(Module module, Func<HttpRules> rules)
+    {
+        const string head = "GET\nhttps\napi.example.com\n/\n";
+        Raw raw = null;
+        long id = 0;
+        WasiRequest Begin(HttpRules with = null, long wish = long.MaxValue)
+        {
+            raw = new Raw(module, with ?? rules());
+            id = raw.I.Call("open");
+            string said = raw.I.Call("stream", id, wish) + " " + raw.Send(id, head);
+            Same(said, "0 0", "it goes out");
+            return raw.Sent[0];
+        }
+        string State()
+        {
+            return raw.I.Call("state", id) + "";
+        }
+
+        // Nothing, the head, two pieces, and the end: each is there as soon as the network gave it, without Update.
+        WasiRequest q = Begin();
+        string got = State() + " " + raw.Read(id) + "; ";
+        q.Part(Body(null, 201));
+        got += State() + " " + raw.I.Memory.Text(3000, (int)raw.I.Call("read", id, 0, 0, 3000, 9)) + " " + raw.Read(id);
+        q.Part(Body("one"));
+        q.Part(Body("two"));
+        got += "; " + raw.Read(id, 0) + " " + raw.Read(id, 4) + " " + raw.Read(id) + " " + raw.Read(id);
+        q.Part(Body("three"));
+        raw.Answers[0](Body("four", 200));
+        // Behind the end nothing counts.
+        q.Part(Body("five"));
+        raw.Answers[0](Body("six", 200));
+        got += "; " + raw.Read(id) + " " + raw.Read(id) + " " + raw.Read(id) + " " + State() + " " + raw.Stops;
+        Same(
+            got.Replace("\n", ","),
+            "0 -100; 201 a,b, -100; 6 onet wo -100; threefour 0 0 201 0",
+            "an answer in pieces"
+        );
+        Same(
+            raw.I.Call("stream", id, 0) + " " + raw.I.Call("stream", raw.I.Call("open"), 0),
+            "-36 0",
+            "stream comes before send"
+        );
+
+        // A network that knows nothing of pieces gives all at the end, also more than a whole answer may have.
+        HttpRules few = rules();
+        few.BytesReceived = 4;
+        Begin(few);
+        raw.Answers[0](Body("0123456789", 200));
+        Same(State() + " " + raw.Read(id) + " " + raw.Read(id), "200 0123456789 0", "a network without pieces");
+
+        // It breaks off: what came is there, and then the reason. So it is also when the head never came, or is none.
+        q = Begin();
+        q.Part(Body("one", 200));
+        raw.Answers[0](new WasiResponse { Error = HttpError.Terminated });
+        Same(
+            State() + " " + raw.Read(id) + " " + raw.Read(id) + " " + raw.Read(id) + " " + State(),
+            "200 one -8 -8 200",
+            "an answer that breaks off"
+        );
+        Begin();
+        raw.Answers[0](null);
+        got = State() + " " + raw.Read(id) + " " + raw.Stops;
+        q = Begin();
+        q.Part(Body("one", 7));
+        Same(got + " " + State() + " " + raw.Read(id) + " " + raw.Stops, "-39 -39 0 -36 -36 1", "no head");
+
+        // The program lets go of it in the middle: the network hears that once, and it counts until the network says that it is over.
+        few = rules();
+        few.RequestsAtOnce = 1;
+        few.BytesHeld = 20;
+        few.BytesReceived = 20;
+        q = Begin(few);
+        q.Part(Body("0123456789", 200));
+        raw.Http.Update();
+        raw.I.Call("close", id);
+        q.Part(Body("0123456789"));
+        raw.Http.Update();
+        id = raw.I.Call("open");
+        got = raw.Stops + " " + raw.Send(id, head);
+        raw.Answers[0](null);
+        raw.Http.Update();
+        got += " " + raw.Send(id, head);
+        raw.Answers[1](Body("01234567890123456789", 200));
+        Same(got + " " + State(), "1 -12 0 200", "given up in the middle");
+
+        // A network that can wait hears when to do so, and when to go on. Each piece counts for something, or a server could fill the memory with single bytes.
+        few = rules();
+        few.BytesReceived = 2000;
+        few.BytesHeld = 2000;
+        q = Begin(few);
+        got = q.Part(Body(new string('a', 500), 200)) + " " + q.Part(Body(new string('b', 600))) + " " + q.Part(null);
+        raw.Http.Update();
+        got += " " + q.Part(null) + " " + raw.Read(id).Length + " " + q.Part(null);
+        int pieces = 0;
+        while (q.Part(Body("c")))
+            pieces++;
+        Same(got + " " + pieces, "True False False False 1100 True 9", "a network that waits");
+
+        // One that cannot gets an end when too much waits. What came is there.
+        q = Begin(few);
+        q.Part(Body(new string('a', 1500), 200));
+        raw.Http.Update();
+        q.Part(Body(new string('b', 501)));
+        raw.Http.Update();
+        q.Part(Body("c"));
+        Same(
+            raw.Stops
+                + " "
+                + State()
+                + " "
+                + raw.Read(id).Length
+                + " "
+                + raw.Read(id)
+                + " "
+                + string.Join(";", raw.Log),
+            "1 200 1500 -29 bodies of more than 2000 bytes together",
+            "more than may wait"
+        );
+        // Far more than that goes through when the program reads.
+        q = Begin(few);
+        int all = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            q.Part(Body(new string('a', 700), 200));
+            all += raw.Read(id, 333).Length;
+            q.Part(Body(new string('b', 7)));
+            all += raw.Read(id).Length;
+        }
+        Same(all + " " + raw.Read(id) + " " + raw.Stops, "70700 -100 0", "more than may wait, and somebody reads");
+
+        // The time: until the head, then between two pieces, and not while bytes wait for the program.
+        void Wait(int milliseconds)
+        {
+            System.Threading.Thread.Sleep(milliseconds);
+            raw.Http.Update();
+        }
+        few = rules();
+        few.Seconds = 0.05;
+        Begin(few);
+        Wait(60);
+        got = State() + " " + raw.Read(id) + " " + raw.Stops + "; ";
+        q = Begin(few);
+        for (int i = 0; i < 4; i++)
+        {
+            Wait(20);
+            q.Part(Body("a", 200));
+            got += raw.Read(id) + " ";
+        }
+        q.Part(Body("b"));
+        Wait(60);
+        got += raw.Read(id) + " " + raw.Read(id) + " ";
+        Wait(60);
+        got += raw.Read(id) + " " + State() + " " + raw.Stops + "; ";
+        q = Begin(null, 20000000);
+        Wait(30);
+        q.Part(Body(null, 200));
+        raw.Http.Update();
+        got += State() + " " + raw.Read(id) + " ";
+        Wait(30);
+        Same(got + raw.Read(id), "-10 -10 1; a a a a b -100 -10 200 1; 200 -100 -10", "the time between two pieces");
+#if !WASM_NO_PAUSE
+        // Waiting for more: bytes, the end, the time, and somebody who closes it.
+        q = Begin();
+        q.Part(Body(null, 200));
+        Execution more = raw.I.Begin("more", id, long.MaxValue);
+        got = more.Run(1000) + " ";
+        raw.Http.Update();
+        got += more.Run(1000) + " ";
+        q.Part(Body("a"));
+        raw.Http.Update();
+        got += more.Run(1000) + " " + raw.I.Begin("more", id, long.MaxValue).Run(1000) + raw.Read(id) + " ";
+        more = raw.I.Begin("more", id, 10000000);
+        got += more.Run(1000) + " ";
+        Wait(20);
+        got += more.Run(1000) + " " + raw.I.Begin("more", id, 0).Run(1000) + " ";
+        more = raw.I.Begin("more", id, long.MaxValue);
+        got += more.Run(1000) + " ";
+        raw.I.Call("close", id);
+        Same(got + more.Run(1000), "False False True Truea False True True False True", "waits for more");
+        q = Begin();
+        q.Part(Body(null, 200));
+        raw.Answers[0](null);
+        Same(
+            raw.I.Begin("more", id, long.MaxValue).Run(1000) + " " + raw.Read(id),
+            "True -39",
+            "waits for more at the end"
+        );
+        // A piece ends the wait for anything, too.
+        q = Begin();
+        q.Part(Body(null, 200));
+        raw.I.Call("wait", 0);
+        more = raw.I.Begin("wait", long.MaxValue);
+        got = more.Run(1000) + " ";
+        q.Part(Body("a"));
+        raw.Http.Update();
+        Same(got + more.Run(1000), "False True", "a piece ends a wait");
+#endif
     }
 
     static int Rules()
@@ -728,6 +955,7 @@ static partial class Program
         Rest(module, New);
         Servers(module);
         UnderWay(module, New);
+        InPieces(module, New);
 
         // How many.
         raw = new Raw(
@@ -849,7 +1077,7 @@ static partial class Program
             raw.I.Memory.Write(0, Encoding.UTF8.GetBytes(good));
             for (int i = 0; i < 100; i++)
             {
-                string[] f = functions[random.Next(functions.Length - 2)].Split(' ');
+                string[] f = functions[random.Next(functions.Length - 3)].Split(' ');
                 var with = new long[f[1].IndexOf(':')];
                 for (int k = 0; k < with.Length; k++)
                     with[k] = random.Next(3) == 0 ? places[random.Next(places.Length)] : random.Next(40);
@@ -861,9 +1089,14 @@ static partial class Program
                 {
                     raw.I.Call(f[0], with);
                     if (raw.Answers.Count > 0 && random.Next(3) == 0)
-                        raw.Answers[random.Next(raw.Answers.Count)](
-                            new WasiResponse { Status = random.Next(1100), Body = new byte[random.Next(100)] }
-                        );
+                    {
+                        int which = random.Next(raw.Answers.Count);
+                        var gives = new WasiResponse { Status = random.Next(1100), Body = new byte[random.Next(100)] };
+                        if (raw.Sent[which].Part != null && random.Next(2) == 0)
+                            raw.Sent[which].Part(gives);
+                        else
+                            raw.Answers[which](gives);
+                    }
                     raw.Http.Update();
                 }
                 catch (WasmTrap) { }

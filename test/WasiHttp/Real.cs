@@ -45,7 +45,9 @@ static partial class Program
     {
         try
         {
-            var stop = new CancellationTokenSource(TimeSpan.FromSeconds(q.Seconds));
+            var stop = new CancellationTokenSource();
+            if (q.Part == null)
+                stop.CancelAfter(TimeSpan.FromSeconds(q.Seconds));
             q.Stop = stop.Cancel;
             using var ask = new HttpRequestMessage(new HttpMethod(q.Method), q.Url);
             if (q.Body != null)
@@ -66,10 +68,18 @@ static partial class Program
                 headers.Add(one.Key);
                 headers.Add(value);
             }
-            // One byte more than allowed is enough to know.
             var body = new MemoryStream();
             var part = new byte[16384];
             using Stream from = await got.Content.ReadAsStreamAsync(stop.Token);
+            // The program takes it as it comes. Who does not need that leaves these lines away, and the next ones give it as a whole.
+            if (q.Part != null)
+            {
+                bool hasRoom = q.Part(new WasiResponse { Status = (int)got.StatusCode, Headers = headers.ToArray() });
+                for (int n; (n = await from.ReadAsync(part, stop.Token)) > 0; )
+                for (hasRoom = q.Part(new WasiResponse { Body = part[..n] }); !hasRoom; hasRoom = q.Part(null))
+                    await Task.Delay(5, stop.Token);
+            }
+            // One byte more than allowed is enough to know.
             for (int n; body.Length <= q.MaxBytes && (n = await from.ReadAsync(part, stop.Token)) > 0; )
                 body.Write(part, 0, n);
             answer(
@@ -84,6 +94,11 @@ static partial class Program
         catch (OperationCanceledException)
         {
             answer(new WasiResponse { Error = HttpError.Timeout });
+        }
+        // The server broke off in the middle.
+        catch (IOException)
+        {
+            answer(new WasiResponse { Error = HttpError.Terminated });
         }
         catch (HttpRequestException e)
         {
@@ -140,6 +155,8 @@ static partial class Program
             }
             var body = new byte[length];
             s.ReadExactly(body);
+            if (PiecesOver(first[1], client))
+                return;
             WasiResponse r = Server(first[0], first[1], headers.ToArray(), body, out int milliseconds);
             Thread.Sleep(milliseconds);
             var said = new StringBuilder(

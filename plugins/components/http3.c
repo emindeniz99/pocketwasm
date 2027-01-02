@@ -1,4 +1,4 @@
-// wasi:http 0.3 for programs that ask, as a component beside wasi3.c. A game gets a request as a whole and gives an answer as a whole: a body is read to its end, then the request goes out.
+// wasi:http 0.3 for programs that ask, as a component beside wasi3.c. A game gets a request as a whole: a body is read to its end, then the request goes out. The body of an answer comes as the network has it.
 #define OLD 0
 #define V "@0.3.3"
 #define VOID 4
@@ -23,6 +23,8 @@ IMPORT(TYPE, "[stream-read-0][static]request.new") int getBody(u32 stream, void 
 IMPORT(TYPE, "[stream-drop-readable-0][static]request.new") void leaveBody(u32 stream);
 IMPORT(TYPE, "[stream-new-1][static]request.consume-body") u64 newBodyRaw(void);
 IMPORT(TYPE, "[stream-write-1][static]request.consume-body") int putBody(u32 stream, void *from, u32 count);
+IMPORT(TYPE, "[async-lower][stream-write-1][static]request.consume-body") int tryBody(u32 stream, void *from, u32 count);
+IMPORT(TYPE, "[stream-cancel-write-1][static]request.consume-body") int cancelBody(u32 stream);
 IMPORT(TYPE, "[stream-drop-writable-1][static]request.consume-body") void endBody(u32 stream);
 IMPORT(TYPE, "[future-read-1][static]request.new") int getTrailers(u32 future, void *to);
 IMPORT(TYPE, "[future-drop-readable-1][static]request.new") void leaveTrailers(u32 future);
@@ -33,6 +35,7 @@ PAIR(newSent) PAIR(newBody) PAIR(newTrailers)
 
 IMPORT("[export]" CLIENT, "[task-return]send") void returnSend(int failed, int one, int a, u64 b, int c, int d, int e, int f);
 IMPORT("app:services/async-http", "[async-lower]answer") u32 answerAside(int id);
+IMPORT("app:services/async-http", "more") void httpMore(int id, i64 nanoseconds);
 
 // A request, or an answer. id: of an answer of the game, whose body is still there. Otherwise the program made it, with its ends of a stream and two futures.
 typedef struct { Line line; Fields *fields; Options *options; int status, id, has; u32 contents, trailers, sent; } Message;
@@ -65,13 +68,23 @@ static void settle(u32 sent, int e) {
 	later(newThread(settleThread, f));
 }
 
+// Whether the program let go of its end, as the low bits of what a write says. Nobody tells a writer that has nothing to write, so it writes nothing, and takes that back.
+static int isLeft(u32 stream) { int r = tryBody(stream, 0, 0); return r == -1 ? cancelBody(stream) & 1 : r; }
+// How long a request goes on at most that nobody reads any more.
+enum { LOOKS = 200000000 };
+
 static __attribute__((noinline)) void writeBody(Flow *f) {
-	int aside, r, said = 0;
-	for (u32 at = 0; (said & 15) == 0 && (r = httpRead(f->id, 1, at, BUFFER(f), ROOM)) > 0; at += r)
+	int aside, r = 0, said = 0;
+	for (u32 at = 0; (said & 15) == 0 && (r = httpRead(f->id, 1, at, BUFFER(f), ROOM)) != 0;) {
+		if (r == NONE) { ASIDE((httpMore(f->id, LOOKS), 0)); said = isLeft(f->stream); continue; }
+		if (r < 0) break;
+		at += r;
 		for (int done = 0; done < r && (said & 15) == 0; done += said >> 4) said = ASIDE(putBody(f->stream, BUFFER(f) + done, r - done));
+	}
 	endBody(f->stream);
 	httpClose(f->id);
-	// There are no trailers.
+	// There are no trailers. Why the body broke off stands in their place.
+	if (r < 0 && r != NONE) { ((u8 *)f->said)[0] = 1; ((u8 *)f->said)[8] = -r - 1; }
 	ASIDE(putTrailers(f->end, f->said));
 	endTrailers(f->end);
 	leaveRoom(f);
@@ -201,7 +214,7 @@ static __attribute__((noinline)) void bring(Task *f) {
 	}
 	leaveTrailers(m->trailers);
 	m->trailers = 0;
-	if (!e && !f->closed) { int r = sendIt(f->id, &m->line, m->fields, timeOf(m->options), had); if (r < 0) e = -r; }
+	if (!e && !f->closed) { inPieces(f->id, m->options); int r = sendIt(f->id, &m->line, m->fields, timeOf(m->options), had); if (r < 0) e = -r; }
 	// Closing ends the wait for the answer.
 	if (e && !f->closed) { f->error = e; closeTask(f); }
 	leaveTask(f);

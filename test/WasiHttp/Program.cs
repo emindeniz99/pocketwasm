@@ -206,6 +206,10 @@ static partial class Program
             milliseconds = int.Parse(path.Substring(6));
             text = "at last";
         }
+        else if (path == "/go")
+            go.Release();
+        else if (path == "/ended")
+            text = System.Threading.Volatile.Read(ref ended) + "";
         else if (path == "/moved")
         {
             r.Status = 302;
@@ -238,6 +242,8 @@ static partial class Program
     static void Fake(WasiRequest q, Action<WasiResponse> answer)
     {
         string path = q.Url.Substring(q.Url.IndexOf('/', 8));
+        if (q.Part != null && FakePieces(path, q, answer))
+            return;
         WasiResponse r = Server(q.Method, path, q.Headers, q.Body, out int milliseconds);
         later.Add(
             new Later

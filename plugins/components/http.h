@@ -6,6 +6,8 @@ HTTPIN(send) int httpSend(int id, const void *head, u32 length, i64 nanoseconds,
 HTTPIN(state) int httpState(int id);
 HTTPIN(read) int httpRead(int id, int what, u32 from, void *to, u32 room);
 HTTPIN(close) void httpClose(int id);
+// The answer as it comes, when the app can do that: it is one of 2027-01-02 or later. Another one gives -52, and then read never says NONE, for the answer is whole.
+HTTPIN(stream) int httpStream(int id, i64 nanoseconds);
 // An app that cannot ask servers answers with -52, as for each function that it has not: denied.
 static int httpOpen(void) { int id = httpOpen_(); return id == -52 ? -16 : id; }
 
@@ -280,7 +282,7 @@ static void *maybe(int has, Text *t) { over = 1; R8(0) = has; if (has) tell(t, 4
 static void *tellMethod(Line *l) { over = 1; R8(0) = l->method; if (l->method == OTHER_METHOD) tell(&l->methodText, 4); return result; }
 static void *tellScheme(Line *l) { over = 1; R8(0) = l->scheme >= 0; if (l->scheme >= 0) { R8(4) = l->scheme; if (l->scheme == OTHER_SCHEME) tell(&l->schemeText, 8); } return result; }
 
-// ---- times. Only the first two count: the game gets an answer as a whole.
+// ---- times. The first two count together, until the head of the answer is there, and the third one between two pieces of its body.
 
 typedef struct { u64 time[3]; int has[3], fixed; } Options;
 IMPORT("[export]" HTTP, "[resource-new]request-options") int newOptions(Options *o);
@@ -292,11 +294,13 @@ static void *getTime(Options *o, int i) { R8(0) = o->has[i]; R64(8) = o->time[i]
 // Nanoseconds, or below 0 for no wish: the largest number.
 static i64 timeOf(Options *o) {
 	u64 r = 0;
-	if (!o || !(o->has[0] || o->has[1])) return INT64_MAX;
-	if (!o->has[1]) return INT64_MAX;
+	if (!o || !o->has[1]) return INT64_MAX;
 	for (int i = 0; i < 2; i++) if (o->has[i]) { if (o->time[i] > INT64_MAX - r) return INT64_MAX; r += o->time[i]; }
 	return r;
 }
+
+// Before a request goes out.
+static void inPieces(int id, Options *o) { httpStream(id, o && o->has[2] && o->time[2] <= INT64_MAX ? (i64)o->time[2] : INT64_MAX); }
 
 // ---- sending
 
