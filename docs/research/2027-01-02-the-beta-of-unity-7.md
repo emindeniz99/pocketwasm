@@ -28,6 +28,21 @@ With IL2CPP of 7000.0.0b2 it gives n letters of whatever stood there before, in 
 
 **Why: a guess.** .NET 10 writes the letters only when they are not zero, for its own new texts are zeros already. Those of IL2CPP seem not to be.
 
+## On iOS a write to a closed connection ends the app
+
+The trial with the sockets of 17590c0e ended by itself twice on the iPad, in the parts `sockets` and `network`, without a report of a crash. The console says "App terminated due to signal 13". That is SIGPIPE, which Apple's systems send to a program that writes into a connection whose other side is gone. .NET and Unity 6 give an exception there.
+
+[A small app](2027-01-02-the-beta-of-unity-7/Closed.cs.txt) with .NET's `Socket` and nothing of the package, on the iPad: the other side closes, and the app goes on sending.
+
+| | 7000.0.0b2 | 6000.7.1f1 |
+|---|---|---|
+| plain | **the app ends** | `SocketException` |
+| with `SetRawSocketOption(0xffff, 0x1022, BitConverter.GetBytes(1))`, which is SO_NOSIGPIPE | `SocketException` | not tried, Unity 6 has no such method |
+
+On the Moto the plain write gives a `SocketException` with the beta too. The option is for Apple's systems only: on the Moto the app did not get past the line that sets it.
+
+**It touches the package:** in such an app a plugin with sockets can end the game when its server goes away, and so can each other use of a socket in the game. The option above is the way out as long as Unity does not repair it. Nothing was changed for a beta. `UnityWebRequest` uses curl and not .NET's sockets; in `network` it was the small server of the test that wrote.
+
 ## What else is other than in Unity 6
 
 - **The Xcode project** has the name of the product, as its scheme has, and no longer `Unity-iPhone`.
