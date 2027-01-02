@@ -26,10 +26,11 @@ with() { sed "${@:2}" "$known" > "$out/$1.txt"; }
 
 run same "$known"; wait
 if [ "${1:-}" = il2cpp ]; then cat "$out/same/persistent/trial/report.txt" || cat "$out/same/log.txt"; has same "known.txt holds with il2cpp" '^END: 1 parts right, 0 wrong'; exit $code; fi
-with gone 's/^zeros | .*/zeros | .NET/'; run gone "$out/gone.txt"
+place=.NET; [ "$(uname)" != Darwin ] || place=macOS
+with gone "s/^zeros | .*/zeros | $place/"; run gone "$out/gone.txt"
 with new 's/^header-empty | .*/header-empty | Android/'; run new "$out/new.txt"
 with lines '/^round | /d'; echo "nobody-looks | Android" >> "$out/lines.txt"; run lines "$out/lines.txt"
-with words 's/^round | .*/round | .NET form 6000.3/'; run words "$out/words.txt"
+with words "s/^round | .*/round | $place form 6000.3/"; run words "$out/words.txt"
 # On a phone that is none: header-empty is there, so the places and versions alone decide.
 phones=()
 phone() { local n="phone${#phones[@]}"; phones+=("$n|$1|$3"); with $n "s/^header-empty | .*/header-empty | $2/"; run $n "$out/$n.txt" STANDIN_UNITY="$4" STANDIN_SYSTEM="$5"; } # WHAT PLACES WORD UNITY SYSTEM

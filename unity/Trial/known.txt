@@ -2,7 +2,7 @@
 #
 # NAME | PLACE, PLACE from VERSION to VERSION, ...     where it has to be there. Everywhere else it has to be gone.
 # "nowhere" is a place too, for a fault that is gone everywhere and is still looked for.
-# Places: Android, iOS, Linux (a player of Unity), il2cpp (check.sh: Unity's il2cpp and class library with StandIn.cs in the place of the engine), .NET (test.sh, the same without Unity).
+# Places: Android, iOS, Linux (a player of Unity), il2cpp (check.sh: Unity's il2cpp and class library with StandIn.cs in the place of the engine), .NET (test.sh, the same without Unity), macOS (test.sh on a Mac, whose system does much as iOS does).
 # Versions: both ends belong to it, and "to 6000.4" has each 6000.4 in it. A number below 1000 is a version of the system: "iOS to 27" ends with iOS 27.
 # NAME | by hand: ...     nothing small can look. Look yourself when you are at it.
 # The indented lines are for people: what it is, where it was seen, and what we do about it.
@@ -71,15 +71,15 @@ localhost | Android to 6000.7
   The name localhost gives the address of the network card, for the phone itself has that name. Seen from 2021.3.45f2 to 6000.7.1f1 on a Moto with Android 14. 7000.0.0b2 gives 15 addresses, and 127.0.0.1 is among them.
   Sockets.cs answers 127.0.0.1. test/Sockets/phone.c does the same as the phone.
 
-reset-is-shutdown | iOS
+reset-is-shutdown | iOS, macOS
   A send after a reset says "shut down". Seen with iPadOS 27.2.1.
   Sockets.cs says a reset, and test/Sockets/phone.c does the same as the iPad.
 
-packet-9-kb | iOS
+packet-9-kb | iOS, macOS
   A socket for UDP sends at most 9216 bytes before one asks for more room. Seen with iPadOS 27.2.1.
   Sockets.cs asks for 64 KB, and test/Sockets/phone.c does the same as the iPad.
 
-packet-lost | iOS
+packet-lost | iOS, macOS
   With that room, a packet over IPv6 with more bytes than there can be, 65528 or 65536, is taken and lost without an error. Over IPv4 such a one is refused. Seen with iPadOS 27.2.1 and each version of Unity.
   Sockets.cs refuses it, and test/Sockets/phone.c does the same as the iPad.
 
@@ -105,11 +105,11 @@ header-letters | Android, iOS
   A letter such as "ü" in a header of a request: an iPad refuses it, and Android sends two bytes for one. Seen with 6000.3.27f2.
   WasiHttp refuses it everywhere.
 
-header-parenthesis | Android, iOS, il2cpp, .NET
+header-parenthesis | Android, iOS, il2cpp, .NET, macOS
   Unity does not take a header with a parenthesis that does not close, which the standard allows. Seen with 6000.3.27f2 on both. StandIn.cs does it too.
   UnityHttp says so in the log, and docs/components.md says it.
 
-header-empty | Android, iOS from 6000.5, il2cpp, .NET
+header-empty | Android, iOS from 6000.5, il2cpp, .NET, macOS
   A header without a value does not go out. Seen with each version on a Moto, and with 6000.7.1f1 on an iPad, where curl sends it. With Apple's code, up to 6000.3.31f1, an iPad sent it. StandIn.cs refuses it.
   UnityHttp leaves it out everywhere, so both are the same.
 
