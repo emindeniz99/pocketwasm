@@ -156,7 +156,7 @@ namespace PocketWasm
             var headers = new List<string>();
             foreach (KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>())
             {
-                // Letters outside of ASCII come back as other ones on Android, and end the request on iOS.
+                // Letters outside of ASCII come back as other ones.
                 if (!IsPlain(one.Value))
                     continue;
                 headers.Add(one.Key);
