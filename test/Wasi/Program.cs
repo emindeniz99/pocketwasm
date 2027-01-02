@@ -1036,10 +1036,7 @@ static partial class Program
         Check(first.Read(a_, 4000, 0).TrimEnd('\0') == "zzzzzzzzzz", "what was cut off is zeros");
         first["size", a_, 10].ToString();
         first.Write(a_, "end", 300);
-        Check(
-            first.Read(a_, 999, 0) == "zzzzzzzzzz" + zeros + "end",
-            "also when a write is behind the end"
-        );
+        Check(first.Read(a_, 999, 0) == "zzzzzzzzzz" + zeros + "end", "also when a write is behind the end");
         first.Services.Close();
 
         // Holes take no room on the device. A file ends at 4 GB, with the limit for all of them.
