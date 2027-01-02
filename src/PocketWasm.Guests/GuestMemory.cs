@@ -123,6 +123,11 @@ namespace PocketWasm.Generated
         {
             if (instance == null || instance.Memory == null)
                 throw Trap("only a module with a memory can call this function");
+#if !WASM_NO_JOIN
+            // What a guest joined to itself is a part of it.
+            if (instance.Maker.Memory == instance.Memory)
+                instance = instance.Maker;
+#endif
             if (instance == caller)
                 return;
             if (caller != null)

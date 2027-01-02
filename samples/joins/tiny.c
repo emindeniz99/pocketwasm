@@ -1,4 +1,4 @@
-// A tiny language that comes as a plugin of a few KB: whole numbers, variables, while, if, functions. It can walk through a program, or translate it into WebAssembly and join that to itself with the function "join" of the game.
+// A tiny language that comes as a plugin of a few KB: whole numbers, variables, while, if, functions. It can walk through a program, or translate it into WebAssembly and join that to itself with the function "join" of the app. In an app without it, it walks: docs/doors.md.
 //   fn fib(n) { if (n < 2) { return n; } return fib(n - 1) + fib(n - 2); }
 // build.sh makes tiny.wasm. No library, no memory that is given back: read() begins anew.
 #define NULL ((void *)0)
@@ -6,7 +6,7 @@
 #define IMPORT(name) __attribute__((import_module("wasm"), import_name(#name)))
 typedef unsigned char byte;
 IMPORT(join) int join(const byte *module, int length);
-IMPORT(leave) void leave(int id);
+IMPORT(leave) int leave(int id);
 IMPORT(error) int join_error(char *text, int size);
 
 enum { MAX_NODES = 4000, MAX_FUNCTIONS = 16, MAX_LOCALS = 32, MAX_PARAMS = 4 };
@@ -221,7 +221,7 @@ EACH(HOLE)
 #define PLACE(n) hole##n,
 static int (*const volatile holes[MAX_FUNCTIONS])(void) = { EACH(PLACE) };
 
-// Translates the program and joins it. The length of the new module, or 0: then problem_text() says why.
+// Translates the program and joins it. The length of the new module, or 0: then run() walks, or problem_text() says what is wrong.
 EXPORT(translate) int translate_all(void) {
   if (joined) return o - out;
   if (problem || !function_count) return 0;
@@ -248,7 +248,9 @@ EXPORT(translate) int translate_all(void) {
   end(at);
   if (problem) return 0;
   joined = join(out, o - out);
-  if (!joined) { static char why[200]; int n = join_error(why, sizeof why - 1); why[n < 199 ? n : 199] = 0; problem = why; return 0; }
+  // Not in this app, or no room for it now: then it walks, and that is no problem of the program.
+  if (joined == -52 || joined == -48) return joined = 0;
+  if (joined < 0) { joined = 0; static char why[200]; int n = join_error(why, sizeof why - 1); why[n < 199 ? n : 199] = 0; problem = why; return 0; }
   return o - out;
 }
 
