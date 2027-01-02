@@ -92,6 +92,11 @@ programs("programs", a[0])
 for one, path in zip(("wasi2", "wasi3", "tests"), a[1:]):
     add("plugins/" + one + ".wasm", read(path))
 add("programs-known.txt", read(test + "ComponentPrograms/known.txt"))
+(a,) = arguments("Sockets")
+add("sockets/door.wasm", read(a + "/door.wasm"))
+add("sockets/talks.wasm", small(a + "/talks.wasm"))
+add("sockets/talks.txt", read(test + "Sockets/programs/talks.txt"))
+add("plugins/sockets3.wasm", read(a + "/sockets3.wasm"))
 (a,) = arguments("WasiHttp")
 for one in ("http-fields", "http-request", "http-response", "asks2", "asks3"):
     add("http/" + one + ".wasm", small(a + "/" + one + ".wasm"))

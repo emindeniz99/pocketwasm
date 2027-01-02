@@ -467,11 +467,14 @@ static class Program
             Check("a buffer of 64 KB, " + which, came == 65536 || came == 131072, came);
             Check("no buffer is larger than the rule, " + which, most > came && most <= 2 * sockets.MaxBuffer, most);
         }
-        int u = Call("open", 2, 4),
-            where = Put(0, new byte[] { 0, 9, 255, 255, 255, 255 });
+        int u = Call("open", 2, 4);
+#if NET
+        // Not on a phone, which would ask its player.
+        int where = Put(0, new byte[] { 0, 9, 255, 255, 255, 255 });
         int all = Call("send", u, Out, 1, 0, where);
         // A machine without a network says that there is no way to anybody.
         Check("to everybody at home, without the setting", all == -10013 || all == -10051, all);
+#endif
         Is("to everybody at home", Call("setting", u, 8, 1), 1);
         foreach (int which in new[] { 0, 9, -1 })
             Is("no setting " + which, Call("setting", s, which, 1), -10042);
@@ -844,7 +847,7 @@ static class Program
         return isRight ? 0 : 1;
     }
 
-    internal static int Main(string[] a)
+    static int Main(string[] a)
     {
         return a[0] == "door" ? Door(a) : Run(a);
     }
