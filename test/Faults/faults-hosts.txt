@@ -619,3 +619,33 @@ unity: another number of steps counts only for the next module
 unity/Components/WasmBehaviour.cs
 < isTelling = false; limits.Fuel = Most; if (away != null || starting != null)
 > isTelling = false; if (away != null || starting != null)
+
+unity: an answer in pieces comes only at its end
+unity/Components/UnityHttp.cs
+< looks?.Invoke(); Http?.Update();
+> Http?.Update();
+
+unity: an answer in pieces ends with the time of a whole one
+unity/Components/UnityHttp.cs
+< q.Part != null ? 0 : Math.Max(
+> Math.Max(
+
+unity: the headers are those that came with the first line
+unity/Components/UnityHttp.cs
+< (++seen == 2 || !got.IsEmpty)
+> ++seen > 0
+
+unity: the cookies of an open answer stay until its end
+unity/Components/UnityHttp.cs
+< Forget(q); q.Part(Head(ask));
+> q.Part(Head(ask));
+
+unity: an answer that brings too much breaks off without a reason
+unity/Components/UnityHttp.cs
+< if (got.IsFull) return;
+> ;
+
+unity: a piece comes again with the next one
+unity/Components/WasmBehaviour.cs
+< file.SetLength(0);
+> ;
