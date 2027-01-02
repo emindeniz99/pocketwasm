@@ -10,7 +10,7 @@
 - Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
 - A catch with a filter does not take what the catch before it throws on: rethrown() says why.
 - No number is made smaller with checked((int)n): il2cpp looks only whether n is too large, and makes 705032704 less of -5000000000. n == (int)n says it.
-- The trial on a phone gives the programs of test/ as many arguments as their run.sh does.
+- The trial on a phone gives the programs of test/ as many arguments as their run.sh does, and the converted ones the same plugins.
 - No text is searched for a text without StringComparison.Ordinal, but in the generator, which runs beside the compiler.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
@@ -188,6 +188,13 @@ for test, name in (("Wasi", "WasiTests"), ("ComponentPrograms", "ProgramTests"),
     given = [a for a in re.search(name + r"\.Program\.Main,\n(.*?)\n\s*\);", trial, re.S)[1].split(",\n") if '"-few"' not in a]
     if len(given) != len(passed):
         print("unity/Trial/Parts.cs: the trial gives %s %d arguments, and test/%s/run.sh passes %d: %s. files.py has to pack what is new" % (name, len(given), test, len(passed), " ".join(passed)))
+        bad = 1
+# The same for the converter: each plugin that test/ComponentConverter/tasks.sh gives to the programs. The one for sockets was missing, and the trial said "unknown import" on two devices.
+passed = re.findall(r"/(\w+)\.wasm", re.search(r"^run programs programs (.*)$", (ROOT / "test/ComponentConverter/tasks.sh").read_text(encoding="utf-8"), re.M)[1])
+given = re.search(r'ConvertTests\.Program\.Main,\s*"programs",(.*?)\n\s*\);', trial, re.S)[1]
+for one in passed:
+    if {"join": "join,", "wasi2": "wasi,"}.get(one, '"plugins/%s.wasm"' % one) not in given:
+        print("unity/Trial/Parts.cs: the trial gives the converted programs no %s.wasm, and test/ComponentConverter/tasks.sh does" % one)
         bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))

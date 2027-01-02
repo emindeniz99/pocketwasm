@@ -34,8 +34,9 @@ def commands(kind, program, copy):
     if kind == "more":
         return [[program, *more]]
     if kind == "sockets":
-        # Where the machine has no IPv6, version 4 stands for it. The official tests come last, for they take longest.
+        # Where the machine has no IPv6, version 4 stands for it. The second one has the system of a phone below it. The official tests come last, for they take longest.
         return [[project / "test/Sockets/six.sh", "dotnet", program, "door", sockets / "door.wasm"],
+                [project / "test/Sockets/phone.sh", project / "test/Sockets/six.sh", "dotnet", program, "door", sockets / "door.wasm", "1", "1"],
                 [project / "test/Sockets/six.sh", "dotnet", program, "run", project / "test/Sockets/programs/talks.txt", sockets / "talks.wasm", sockets / "wasi2.wasm", sockets / "wasi3.wasm", copy / "sockets3.wasm"],
                 [project / "test/Sockets/six.sh", "dotnet", copy / "official/programs.dll", programs[0], programs[1], copy / "wasi3.wasm", programs[3], copy / "files", "3-sockets-"]]
     if kind == "components":

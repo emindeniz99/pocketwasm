@@ -655,6 +655,26 @@ PocketWasm/Sockets.cs
 < one.Error = r;
 > one.Error = 0;
 
+sockets on a phone: localhost is the network card
+PocketWasm/Sockets.cs
+< if (one.Name == "localhost" && !Array.Exists(all, IPAddress.IsLoopback))
+> if (one.Name == "")
+
+sockets on a phone: a reset is a shutdown
+PocketWasm/Sockets.cs
+< if (e == SocketError.Shutdown && !one.IsMute)
+> if (e == SocketError.Shutdown && one.IsMute)
+
+sockets on a phone: nobody asks for room for the largest packet
+PocketWasm/Sockets.cs
+< else if (s.SendBufferSize < 65536)
+> else if (s.SendBufferSize < 1)
+
+sockets on a phone: a packet that is too large goes and is lost
+PocketWasm/Sockets.cs
+< if (!one.IsStream && length > (one.Socket.AddressFamily == AddressFamily.InterNetworkV6 ? 65527 : 65507))
+> if (!one.IsStream && length > 1 << 20)
+
 sockets: a socket holds the game up
 PocketWasm/Sockets.cs
 < s.Blocking = false;
