@@ -43,7 +43,7 @@ A Rust program that waited for the next line of a server inside the app went on 
 
 ## Open
 
-- **Seen once each, with 6000.3:** "the other way is open" was wrong on the iPad, and on the Moto a server that reads slowly never made the sending wait. The second may be our test, which hopes for a small buffer of the system.
+- **Seen once on the iPad, with 6000.3:** "the other way is open" was wrong, a check without a plugin. The cause is not known, and no computer shows it. The test plays both orders each time now, and its line says what it got.
 
 ## What we take from it
 
