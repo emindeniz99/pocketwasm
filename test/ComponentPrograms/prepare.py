@@ -12,7 +12,8 @@ ADAPTER = ("52.0.1", "143416c0aa4c5dd1cf3b896b9f3858208a7aa24628854959a845a14646
 THREE = "3db7f5d1bf71ef31024aa153807e2f243b2e6d24"
 here = Path(__file__).resolve().parent
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
-out = cache / f"component-programs-{ADAPTER[0]}-{THREE[:8]}"
+# The last number goes up with another choice of programs or another form of list.txt: several copies of this repository can have one cache.
+out = cache / f"component-programs-{ADAPTER[0]}-{THREE[:8]}-2"
 out.mkdir(parents=True, exist_ok=True)
 # Two at the same time: the second one waits, and finds what the first one made.
 lock = open(out / "lock", "w")
