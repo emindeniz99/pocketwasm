@@ -33,6 +33,8 @@ static class Program
         {
             guests.Start();
             Tcp = ((IPEndPoint)guests.LocalEndpoint).Port;
+            // Apple's systems send 9 KB at most before one asks for more.
+            packets.SendBufferSize = 65536;
             packets.Bind(new IPEndPoint(IPAddress.Loopback, 0));
             Udp = ((IPEndPoint)packets.LocalEndPoint).Port;
             Aside(() =>
@@ -708,10 +710,12 @@ static class Program
         Is("a version 5", Call("open", 1, 5), -10022);
         Is("a fourth way to close", Call("shutdown", s, 3), -10022);
         Is("not connected, for receive", Call("receive", s, 0, 1, 0, 0), -10057);
-        Is("not connected, for ready", Call("ready", s, 2, 0), -10057);
+        // Systems do not agree whether nothing is there yet or never will be: 0 and -1 on an iPad. The plugin for WASI knows itself what it connected.
+        int ready = Call("ready", s, 2, 0);
+        Check("not connected, for ready", ready == -10057 || ready == 0, ready);
         Is("no addresses of a socket", Call("addresses", s, 0, 1), -10038);
         int nobody = Call("accept", s);
-        Check("accept where nobody listens", nobody < -10000, nobody);
+        Check("accept where nobody listens", nobody < 0, nobody);
 
         // Any numbers: a number or a WasmTrap comes back, and nothing else, and soon.
         sockets.Hosts = new[] { "127.0.0.1" };

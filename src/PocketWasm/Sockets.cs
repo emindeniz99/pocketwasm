@@ -250,7 +250,7 @@ namespace PocketWasm
             );
             if (family == 6)
                 s.DualMode = false;
-            // More than the largest packet of UDP, so that the system refuses one that was cut to this.
+            // The largest packet of UDP fits into it.
             piece = piece ?? new byte[65536];
             return Put(new One { Socket = Ours(s, isTcp), IsStream = isTcp });
         }
@@ -377,6 +377,9 @@ namespace PocketWasm
             IPEndPoint to = c.Int(4) != 0 && !one.IsStream ? At(c, 3) : null;
             if (one.Error != 0)
                 return one.Error;
+            // The most that one packet of UDP holds, behind its own head and behind that of IPv4. Apple's systems take a larger one and lose it.
+            if (!one.IsStream && length > (one.Socket.AddressFamily == AddressFamily.InterNetworkV6 ? 65527 : 65507))
+                return -(int)SocketError.MessageSize;
             c.Spend(count >> 2);
             c.Memory.Read(c.Int(1), count).CopyTo(piece);
             if (to != null)
