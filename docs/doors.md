@@ -10,7 +10,7 @@ An app with this engine stays on phones for years, and a plugin of a later day h
 4. **An error is a number below 0,** out of a list that only grows at its end.
 5. **An answer may come later.** Each function can hold up the call until the game has an answer: the game goes on, and so do the other stacks of the module. That works in a call over many frames, `Begin`.
 
-Rule 3 holds for the modules `app` and `http`, and for `guest`, which [script engines](another-engine.md) ask. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
+Rule 3 holds for the modules `app`, `http` and `sockets`, and for `guest`, which [script engines](another-engine.md) ask. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
 
 ```c
 __attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);
@@ -30,7 +30,7 @@ if (has_gift()) gift(5);
 
 - **`HAS-` stands before the name of the function,** and the module is that of the function. The game does nothing for it.
 - **To ask is what lets the function be missing.** The module starts without it. A function that it imports and never asks for is needed as before.
-- **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app` and `http` it gives -52, as rule 3 says.
+- **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app`, `http` and `sockets` it gives -52, as rule 3 says.
 - **An object of the game:** `[static]hero.HAS-fly` asks for `[method]hero.fly`, for a `.wit` file can write that name. The functions of a class that the app does not know may be missing in a module that asks for anything: nobody can have such an object. Ask for what gives it.
 - **The answer is about the name.** The same name with other types is an error at the start, as always.
 - **It stays the same for as long as the plugin runs.** `Instance.Link` changes no answer: it refuses a module with a question, unless the other module exports a function `HAS-gift` of its own.
@@ -76,6 +76,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 
 - A word never changes its meaning. Pass over a word that you do not know.
 - `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them. `atomics`, `stack-switching`, `compact-imports` and `wide-arithmetic` are proposals that a build can take in.
+- `sockets` is there when the app has [the tick of that name](sockets.md), which *Tiny* leaves out. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
 - `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
 - [The kit for a live game](live-game.md#apps-of-different-ages) needs no server that thinks: the plan says which of these words a plugin wants, and the app compares. `Imports.CanImport("game", "gift", "i:")` tells whether the game gives a function.
 
@@ -95,6 +96,31 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 | `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files`, which is [the tick *Files for programs*](../unity/settings.md#files-of-a-program), and the game gave a folder. Without it: "no such file" |
 
 **`http`, of the class `WasiHttp`.** `open`, `write`, `send`, `state`, `read`, `close`, `wait`, `answer`: a request in pieces, and an answer that comes later, as a whole. `stream`, called before `send`, asks for the answer as it comes: then `state` has the status as soon as the head is there, `read` of the body goes on where the last one ended and says -100 when nothing is there yet, and `more` waits for one request. An app of before has neither and answers `stream` with -52, which speaks for both, for `more` has no result: a plugin that goes on without looking gets the whole answer with the same calls. [services.wit](../plugins/components/services.wit) has the types. Errors are the places in the `error-code` of `wasi:http`, plus one and below 0. Any server over https at first, or only those that the game lists. `close` takes a request back, also in the middle of its answer. A request still goes out as a whole. One in pieces would be a function with a new name, and `write` behind `send` says -36 until then.
+
+**`sockets`, of the class `Sockets`,** in an app with [the tick *Sockets*](sockets.md). Each gives a number. Below 0 it is an error: **-1 is "not now, ask again in a later frame"**, and any other is the number that .NET has for it in `SocketError`, the same on each system, such as -10061 for a server that lets nobody in. A function that is not there gives -52.
+
+| Function | Types | Gives |
+|---|---|---|
+| `open(kind, version)` | `ii:i` | a number for a new socket. Kind 1 is TCP and 2 is UDP, version 4 or 6 |
+| `connect(socket, address, length)` | `iii:i` | 0, or -1 while it goes on: `ready` for writing says more. For UDP it is the one side to talk to, and may come again |
+| `ready(socket, what, nanoseconds)` | `iil:i` | 1 when one can read, or somebody came (what 1), or can write (2). 0 not yet, or why the connection is over. With nanoseconds above 0 the plugin sleeps until then, and the game goes on |
+| `send(socket, bytes, length, address, length)` | `iiiii:i` | how many went: with TCP perhaps fewer, and -1 when there is no room. A packet of UDP goes whole. Length 0 of the address: to the side of `connect`. TCP does not look at it |
+| `receive(socket, to, room, address, room)` | `iiiii:i` | how many came. 0 with TCP: no more will come. A packet longer than the room is cut. With UDP it writes who sent it, if there is room, 6 or 22 bytes as the version is |
+| `shutdown(socket, how)` | `ii:i` | 0. How 0: reads no more, 1: sends no more, 2: both |
+| `close(number)` | `i:i` | 0, and the number may come again for another one. Who waits for it gets -10004 |
+| `lookup(name, length)` | `ii:i` | a number for the question. `ready` with what 1 waits for the answer, and `close` gives the number back |
+| `addresses(question, to, room)` | `iii:i` | the bytes of a list: for each address its length, 6 or 22, and then the address with port 0. As many as have room |
+| `bind(socket, address, length)` | `iii:i` | 0. Port 0: the system chooses one |
+| `listen(socket, waiting)` | `ii:i` | 0. So many may wait to be let in. It needs a `bind` before |
+| `accept(socket)` | `i:i` | a number for who came, or -1 |
+| `address(socket, which, to, room)` | `iiii:i` | 6 or 22, the bytes that it wrote. Which 0: its own, 1: that of the other side |
+| `setting(socket, which, value)` | `iii:i` | the value as it is now. A value below 0 only asks. 1 keep-alive, 2 its idle time in seconds, 3 the time between two, 4 how many, 5 hops, 6 the buffer for what goes, 7 for what comes, 8 packets to everybody at home |
+
+- **An address** has 6 bytes: the port, the high byte first, and four numbers. One of version 6 has 22: the port, 16 bytes, and 4 for the network that it is good for, the high byte first, 0 for most.
+- **A number that is no socket, and a place outside of the memory, end the plugin** with a trap.
+- **Small messages go at once,** for TCP is told not to wait for more.
+- **Unity's .NET has no settings 2, 3 and 4, and none of 5 for version 6:** -10042. Linux says twice the number for 6 and 7.
+- **All 41 functions of `wasi:sockets` 0.3.3 stand on these,** in [sockets3.c](../plugins/components/sockets3.c), and by reading those of 0.2.12 too.
 
 **`stacks-1`**: tasks of a plugin that go on by turns. [Six functions](stacks.md).
 

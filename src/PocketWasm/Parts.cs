@@ -59,6 +59,9 @@ namespace PocketWasm
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
                     + " http"
 #endif
+#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+                    + " sockets"
+#endif
 #if !WASM_NO_WASI
                     + " wasi_snapshot_preview1"
 #endif

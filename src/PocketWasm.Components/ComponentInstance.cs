@@ -374,7 +374,9 @@ namespace PocketWasm
             Imports all = services.AddTo(new Imports());
             ComponentImports functions = new ComponentImports()
                 .Add("app:services/raw", all, "app")
-                .Add("app:services/async-raw", all, "app");
+                .Add("app:services/async-raw", all, "app")
+                .Add("app:services/sockets", all, "sockets")
+                .Add("app:services/async-sockets", all, "sockets");
             imports = imports ?? new ComponentImports();
             foreach (ComponentFile one in between)
                 imports.Add(new ComponentInstance(one, functions, store));

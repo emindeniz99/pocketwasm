@@ -13,7 +13,7 @@ PocketWasm runs small scripts inside your Unity game, and your server can send n
 
 | | |
 |---|---|
-| **Download** | adds 68 to 74 KB to a game's download with its validator, 244 to 251 KB with every part. The validator looks at each file before it runs. [Each part](#what-it-runs-and-what-each-part-adds). A script engine is a file beside it that a server can give, zipped 300 KB for JavaScript and 108 for Lua |
+| **Download** | adds 68 to 74 KB to a game's download with its validator, 360 to 362 KB with every part. The validator looks at each file before it runs. [Each part](#what-it-runs-and-what-each-part-adds). A script engine is a file beside it that a server can give, zipped 300 KB for JavaScript and 108 for Lua |
 | **Speed** | it interprets, so it is for events, rules and small work, not for heavy work in each frame. The plugin of the sample *Orbit*, which moves a cube, takes 0.035 ms of a frame on a Moto G Play 2024. A program in C takes 1.6 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, and a script in QuickJS 1.3 times. [Numbers](research/2026-12-27-speed.md) |
 | **Risk** | begun on 2026-12-25. There is no release, and no finished game uses it. [Versions 0.x can break your C#](new-version.md#what-a-version-may-change), and not the plugins on your server. It ran on one Android phone, one iPad, for two minutes on an iPhone, and in browsers. It passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them. Saving, calls that wait and the loader were [checked in every order of events](../proof/README.md). Nobody from outside has attacked it yet: [SECURITY.md](../SECURITY.md) |
 | **Money** | none, MIT licence |
@@ -61,6 +61,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 | **your code in the game** | |
 | scripts as text, also from players | [Scripts as text](scripts.md), [scripts in full](script-host.md) |
 | scripts that send messages to other players | [A game with several players](several-players.md) |
+| a plugin with a connection of its own, over TCP or UDP | [A connection of a plugin's own](sockets.md) |
 | the same rule in each language, and what each adds | [Your language](languages.md) |
 | to write a plugin in Rust for a game that others make | [A plugin without the game](rust-plugin.md) |
 | to run a whole program with a `main` | [In .NET](net.md#a-program-with-a-main), [in Unity](../unity/README.md#use), [with files](../unity/settings.md#files-of-a-program) |
@@ -105,9 +106,9 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 | The core alone, as sources | 70 | 62 |
 | The same with the validator | 74 | 68 |
 | Tiny: the package for modules from a server | 181 | 176 |
-| Full: the package with all of WebAssembly 3.0 | 251 | 244 |
+| Full: the package with all of WebAssembly 3.0 | 360 | 362 |
 
-The largest parts that a game can leave out: Unity components (42 KB), Services (42 KB), Pausing (39 KB), Modules from a server (33 KB), Requests of modules (26 KB), Typed references (24 KB).
+The largest parts that a game can leave out: Sockets (108 KB), Unity components (42 KB), Services (42 KB), Pausing (39 KB), Modules from a server (33 KB), Requests of modules (26 KB).
 [docs/features.md](features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](sizes.md) each tick.
 A game that asks no server at all saves another 550 to 620 KB without the tick *Modules from a server*: that is Unity's own code for the network.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.

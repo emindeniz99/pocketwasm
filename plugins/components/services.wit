@@ -42,6 +42,28 @@ interface async-http {
     more: async func(request: s32, nanoseconds: s64);
 }
 
+// The functions of src/PocketWasm/Sockets.cs. What each one takes and gives stands in docs/doors.md.
+interface sockets {
+    open: func(kind: s32, family: s32) -> s32;
+    connect: func(socket: s32, address: list<u8>) -> s32;
+    ready: func(socket: s32, what: s32, nanoseconds: s64) -> s32;
+    send: func(socket: s32, bytes: list<u8>, address: list<u8>) -> s32;
+    receive: func(socket: s32, to: list<u8>, address: list<u8>) -> s32;
+    shutdown: func(socket: s32, how: s32) -> s32;
+    close: func(socket: s32) -> s32;
+    lookup: func(name: list<u8>) -> s32;
+    addresses: func(question: s32, to: list<u8>) -> s32;
+    bind: func(socket: s32, address: list<u8>) -> s32;
+    listen: func(socket: s32, backlog: s32) -> s32;
+    accept: func(socket: s32) -> s32;
+    address: func(socket: s32, which: s32, to: list<u8>) -> s32;
+    setting: func(socket: s32, which: s32, value: s32) -> s32;
+}
+
+interface async-sockets {
+    ready: async func(socket: s32, what: s32, nanoseconds: s64) -> s32;
+}
+
 world wasi2 {
     import raw;
     export wasi:io/error@0.2.12;
@@ -101,4 +123,11 @@ world http3 {
     import async-http;
     export wasi:http/types@0.3.3;
     export wasi:http/client@0.3.3;
+}
+
+world sockets3 {
+    import sockets;
+    import async-sockets;
+    export wasi:sockets/types@0.3.3;
+    export wasi:sockets/ip-name-lookup@0.3.3;
 }

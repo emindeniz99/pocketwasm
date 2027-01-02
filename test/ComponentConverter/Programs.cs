@@ -34,6 +34,16 @@ static class Programs
             : s.Split(',').Select(x => Encoding.UTF8.GetString(Convert.FromBase64String(x))).ToArray();
     }
 
+    static string Talk(int port, string what)
+    {
+        using (var one = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+        {
+            one.Connect("127.0.0.1", port);
+            one.GetStream().Write(Encoding.UTF8.GetBytes(what), 0, what.Length);
+            return new StreamReader(one.GetStream()).ReadToEnd();
+        }
+    }
+
     static string One(string from, byte[] joined, string folder, string[] p)
     {
         var said = new StringBuilder();
@@ -62,6 +72,10 @@ static class Programs
             foreach (string one in Directory.GetFiles(start, "*", SearchOption.AllDirectories))
                 services.WriteFile(one.Substring(start.Length + 1), File.ReadAllBytes(one));
         }
+        var sockets = new Sockets();
+        // What a client sends to the place that the program prints, and what it gets.
+        string[] talk = p.Length > 7 ? Texts(p[7]) : new string[0];
+        System.Threading.Tasks.Task<string> client = null;
         int code;
         try
         {
@@ -72,7 +86,7 @@ static class Programs
             if (p[0].StartsWith("3-"))
             {
                 var store = new Store();
-                Imports imports = new Stacks(store).AddTo(services.AddTo(new Imports()));
+                Imports imports = new Stacks(store).AddTo(sockets.AddTo(services.AddTo(new Imports())));
                 Execution main = new Instance(new Module(joined), imports, store).Begin("wasi:cli/run@0.3.0#run");
                 run = main.Run;
                 gives = () => (int)main.Results[0];
@@ -86,11 +100,19 @@ static class Programs
                 gives = () => call.Result is Case end && end.Index == 1 ? 1 : 0;
             }
             while (!run(1000000))
+            {
+                sockets.Update();
+                if (talk.Length > 0 && client == null && said.ToString().EndsWith("\n"))
+                {
+                    int port = int.Parse(said.ToString().Split(':')[1]);
+                    client = System.Threading.Tasks.Task.Run(() => Talk(port, talk[0]));
+                }
                 foreach (var sleeper in sleepers.Where(x => x.Item1 <= DateTime.UtcNow).ToArray())
                 {
                     sleeper.Item2.Done();
                     sleepers.Remove(sleeper);
                 }
+            }
             code = gives();
         }
         catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
@@ -104,7 +126,10 @@ static class Programs
         finally
         {
             services.Close();
+            sockets.Clear();
         }
+        if (talk.Length > 0 && (client == null || client.Result != talk[1]))
+            return "the client got " + (client != null ? client.Result : "no place");
         string want = p[3].Length == 0 ? "" : Texts(p[3])[0];
         return code != int.Parse(p[2]) ? "ends with " + code + ": " + said
             : want.Length > 0 && said.ToString() != want ? "says " + said
@@ -144,8 +169,10 @@ static class Programs
             string problem;
             try
             {
-                // The official tests of 0.3 want the plugin that names their folder so: the last one.
-                byte[][] files = wasi.Where((x, i) => i == 0 || i == 2 == p[0].StartsWith("3-"))
+                // The official tests of 0.3 want the plugin that names their folder so: the third one. Behind it is the one for sockets.
+                byte[][] files = wasi.Where(
+                        (x, i) => i == 0 || (i == 3 ? p[0].StartsWith("3-sockets-") : i == 2 == p[0].StartsWith("3-"))
+                    )
                     .Prepend(File.ReadAllBytes(Path.Combine(from, p[0])))
                     .ToArray();
                 byte[] made = Program.Convert(tool, p[0].StartsWith("3-"), files);

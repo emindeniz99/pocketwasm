@@ -649,3 +649,203 @@ unity: a piece comes again with the next one
 unity/Components/WasmBehaviour.cs
 < file.SetLength(0);
 > ;
+
+sockets: the reason of a lost connection is forgotten
+PocketWasm/Sockets.cs
+< one.Error = r;
+> one.Error = 0;
+
+sockets: a socket holds the game up
+PocketWasm/Sockets.cs
+< s.Blocking = false;
+> s.Blocking = true;
+
+sockets: a closed one still has its number
+PocketWasm/Sockets.cs
+< if (one == null || one.IsClosed)
+> if (one == null)
+
+sockets: one more than the limit
+PocketWasm/Sockets.cs
+< return count < MaxSockets;
+> return count <= MaxSockets;
+
+sockets: a question that was given up does not count
+PocketWasm/Sockets.cs
+< return one == null || one.IsClosed && (one.Lookup == null || one.Lookup.IsCompleted);
+> return one == null || one.IsClosed;
+
+sockets: a guest more than the limit
+PocketWasm/Sockets.cs
+< if (!HasRoom()) return Full(); Socket came = s.Accept();
+> Socket came = s.Accept();
+
+sockets: a stranger comes in
+PocketWasm/Sockets.cs
+< if (Allows(from)) return Put(
+> if (from != null) return Put(
+
+sockets: a packet of a stranger arrives
+PocketWasm/Sockets.cs
+< if (!Allows(its))
+> if (its == null)
+
+sockets: a packet goes to anybody
+PocketWasm/Sockets.cs
+< return Allows(to) ? one.Socket.SendTo(
+> return to != null ? one.Socket.SendTo(
+
+sockets: a connection goes to anybody
+PocketWasm/Sockets.cs
+< if (!Allows(to))
+> if (to == null)
+
+sockets: a line with a port allows each port
+PocketWasm/Sockets.cs
+< its != null && (its.Length == 0 || its == port)
+> its != null
+
+sockets: a line allows each name that begins so
+PocketWasm/Sockets.cs
+< && (line.Length == name.Length || line[name.Length] == ':')
+> && name.Length > 0
+
+sockets: any name is looked up
+PocketWasm/Sockets.cs
+< isListed = Hosts[i] == "*" || Port(Hosts[i], small) != null;
+> isListed = true;
+
+sockets: a name does not stand for its addresses
+PocketWasm/Sockets.cs
+< known.Add(its + port);
+> known.Remove(its + port);
+
+sockets: the next program knows the names of the last one
+PocketWasm/Sockets.cs
+< known.Clear();
+> known.Sort();
+
+sockets: the end of a program closes nothing
+PocketWasm/Sockets.cs
+< foreach (One one in open) one?.Socket?.Close();
+> foreach (One one in open) one?.ToString();
+
+sockets: a plugin has the system keep what it likes
+PocketWasm/Sockets.cs
+< which == 6 || which == 7 ? Math.Min(value, MaxBuffer) : value
+> value
+
+sockets: a receive outside of the memory is no error
+PocketWasm/Sockets.cs
+< c.Memory.Check(into, room);
+> c.Spend(0);
+
+sockets: who waits for one that is closed hears something else
+PocketWasm/Sockets.cs
+< w.For.IsClosed ? -(int)SocketError.Interrupted : Ready(w.For, w.What)
+> Ready(w.For, w.What)
+
+sockets: a wait has no end
+PocketWasm/Sockets.cs
+< state == 0 && w.Until > Stopwatch.GetTimestamp()
+> state == 0
+
+sockets: who waits does not hear that something came
+PocketWasm/Sockets.cs
+< if (state == 0 && w.Until
+> if (state >= 0 && w.Until
+
+sockets: one reads on behind a shutdown
+PocketWasm/Sockets.cs
+< one.IsDeaf |= c.Int(1) != 1;
+> one.IsDeaf = false;
+
+sockets: half an address
+PocketWasm/Sockets.cs
+< count + one.Found[count] < room
+> count + one.Found[count] <= room
+
+sockets: a call costs nothing
+PocketWasm/Sockets.cs
+< c.Spend(1000);
+> c.Spend(0);
+
+sockets: bytes cost nothing
+PocketWasm/Sockets.cs
+< c.Spend(count >> 2); c.Memory.Read(
+> c.Memory.Read(
+
+sockets: the log hears nothing
+PocketWasm/Sockets.cs
+< Refused?.Invoke(why);
+> Refused?.ToString();
+
+sockets3: a group is somebody to connect to
+components/sockets3.c
+< return s->isUdp || b[0] < 224;
+> return 1;
+
+sockets3: an address of the other version
+components/sockets3.c
+< if (kind != s->six) return 0;
+> if (kind > 1) return 0;
+
+sockets3: two have one place
+components/sockets3.c
+< return -10048;
+> break;
+
+sockets3: a listener that nobody has keeps its place
+components/sockets3.c
+< s->users == 1 && isLeft(s)) shut(s);
+> s->users == 0 && isLeft(s)) shut(s);
+
+sockets3: what the program set is forgotten
+components/sockets3.c
+< if (s->options[which] >= 0) return s->options[which];
+> if (0) return 0;
+
+sockets3: one that listens connects
+components/sockets3.c
+< if (s->state != FREE && s->state != BOUND) { returnConnect(
+> if (s->state == CLOSED) { returnConnect(
+
+sockets3: a second stream of the same bytes
+components/sockets3.c
+< s->state != CONNECTED || s->receives
+> s->state != CONNECTED
+
+sockets3: the other side never hears that there is no more
+components/sockets3.c
+< if (r >= 0) doorShutdown(f->s->id, 1);
+> if (r < 0) doorShutdown(f->s->id, 1);
+
+sockets3: a program that gives up waiting stays connected
+components/sockets3.c
+< r = READY(READS_, SHORT); if (r == 0) r = 1; continue;
+> r = READY(READS_, LONG); if (r == 0) r = 1; continue;
+
+sockets3: a reset is the end of the bytes
+components/sockets3.c
+< case 10054: return RESET;
+> case 10054: return BROKEN;
+
+sockets3: a socket of which nothing is left stays open
+components/sockets3.c
+< if (--s->users) return;
+> if (--s->users >= 0) return;
+
+sockets3: a full buffer loses bytes
+components/sockets3.c
+< (r = READY(WRITES_, LONG)) > 0) r = 0;
+> (r = READY(WRITES_, LONG)) > 0) r = 1;
+
+sockets3: a name that is not there has no error
+components/sockets3.c
+< if (count) returnNames(
+> if (count >= 0) returnNames(
+
+sockets3: a list of the program lies over what the plugin keeps
+components/app.h
+< static u8 *grow(u32 pages) { firstRoom();
+> static u8 *grow(u32 pages) {

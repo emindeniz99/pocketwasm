@@ -30,8 +30,9 @@ Put `shop.wasm` on your server, and raise the number for the next one. The comma
 |---|---|
 | `ConvertedComponent.cs`, `WasiKeyValue.cs` and others | copy these files out of [plugins/components/host](../plugins/components/host) into the game, into the same assembly as the code below. |
 | `it can ask servers` | nothing: at first it may ask any over https. For a component of strangers write a list into *Servers* of the component, or into `HttpRules.Hosts` |
+| `it can connect to servers` | the app needs [the tick *Sockets*](sockets.md). In .NET give the class `Sockets`. The same list says to which |
 | `the game gives` | functions that your C# has to add, by these names. Functions of the interface that the plugin never calls are not in the list |
-| `nobody gives` | parts of WASI that this project does not have, such as sockets. With `MissingFunctionsTrap = true` the plugin runs, and calling one of them is an error |
+| `nobody gives` | parts of WASI that this project does not have, such as sockets of 0.2. With `MissingFunctionsTrap = true` the plugin runs, and calling one of them is an error |
 
 **When you know the functions while you build the game,** put `-known` before the other arguments. Then the module needs no `ConvertedComponent.cs`, and [a class with `[Guest]`](compiled-plugins.md#call-what-a-plugin-offers) calls it, as long as its functions take types that such a class knows and do not wait for a server. A few components cannot go this way, such as a web server, and the command says why.
 

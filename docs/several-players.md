@@ -2,7 +2,7 @@
 
 A script sends a message to the other players, and a message of theirs reaches the script. Your game keeps the connection that it has already: Netcode, Mirror, Photon or a WebSocket of your own. Between it and the scripts stands one class with limits, and this page has all of it.
 
-**Why the game keeps the connection and not the script:** it has one already, and decides who hears a message. It also works in a browser, which has no sockets for a module. So [there are none here](decisions.md#not-built-and-why).
+**Why the game keeps the connection and not the script:** it has one already, and decides who hears a message. It also works in a browser, which has no sockets for a module. A plugin with [a connection of its own](sockets.md) is for other things, such as news from your server.
 
 The script only knows "send" and "a message came". So the game can change what lies below without a new script, such as from WebSocket to [WebTransport](https://developer.mozilla.org/docs/Web/API/WebTransport_API), which all current browsers have since March 2026, Safari on iOS from 26.4.
 

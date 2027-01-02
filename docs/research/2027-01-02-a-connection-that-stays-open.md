@@ -4,7 +4,9 @@
 
 **A is small when it calls the functions of the system: 15 KB. Over .NET's own class `Socket` it is 105 KB, and B with .NET's `ClientWebSocket` is 950 KB,** most of it for TLS. TLS and WebSocket can come as plugins later, on top of A. So: A into 0.1.0, B later. [The recommendation](#what-i-would-do)
 
-Everything here is a trial, and nothing of it is in PocketWasm. No phone and no editor ran it.
+Everything here is a trial. No phone and no editor ran it.
+
+**What came of it, the same day:** A over `System.Net.Sockets` was chosen, off in *Tiny*. [The decision](../decisions.md), [the page for users](../sockets.md), and [the door as it is now](../doors.md#the-functions), with 14 functions in place of 17.
 
 ## What each adds to a download
 

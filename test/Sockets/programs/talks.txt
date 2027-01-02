@@ -1,0 +1,16 @@
+two
+one
+127.0.0.1 false
+no answer: TimedOut
+300000 bytes, the same: true
+12582912 of 12582912 bytes came
+goes away: Ok(0)
+resets: Err(ConnectionReset)
+nobody listens: ConnectionRefused
+no such name: true
+welcome
+the guest: true
+gives up: TimedOut
+and goes: 0
+a packet from there: true
+1400

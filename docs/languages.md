@@ -283,7 +283,7 @@ A component is a file with modules in it that says which texts, lists and record
 | Python 3.15, componentize-py 0.26 | 17,400 | 5,880 | 546 | 16 |
 
 - **C#** takes 55 MB of memory for this small program. Look at that before you give it to a phone.
-- **Python** names functions for sockets, which a game does not give. Set `ComponentImports.MissingFunctionsTrap`, and it runs as long as it does not call them. This way is smaller and twice as fast as `python.wasm` with its library as a file.
+- **Python** names functions for sockets of WASI 0.2, which a game does not give. Set `ComponentImports.MissingFunctionsTrap`, and it runs as long as it does not call them. This way is smaller and twice as fast as `python.wasm` with its library as a file.
 
 `test/LanguageComponents/run.sh` makes and runs the three.
 

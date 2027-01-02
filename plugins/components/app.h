@@ -30,8 +30,12 @@ enum { STREAM = 2, FOLDER = 3, FILE_ = 4 };
 extern u8 __heap_base;
 static u8 *first, *top, *limit;
 
+// The rest of the memory at the start is for what calls take. Before anything asks for more pages, or those would count for it too.
+static void firstRoom(void) { if (!first) { first = top = &__heap_base; limit = (u8 *)(__builtin_wasm_memory_size(0) << 16); } }
+
 // More pages. Where they begin.
 static u8 *grow(u32 pages) {
+	firstRoom();
 	size_t was = __builtin_wasm_memory_grow(0, pages);
 	if (was == (size_t)-1) __builtin_trap();
 	return (u8 *)(was << 16);
@@ -39,7 +43,7 @@ static u8 *grow(u32 pages) {
 
 static void *take(u32 bytes, u32 align) {
 	if (bytes > 1 << 30) __builtin_trap();
-	if (!first) { first = top = &__heap_base; limit = (u8 *)(__builtin_wasm_memory_size(0) << 16); }
+	firstRoom();
 	u32 room = (bytes + 0xFFFF + align) >> 16;
 	if ((uintptr_t)top + align + bytes > (uintptr_t)limit) {
 		// What was given out stays where it is. Next time all of it finds room here.

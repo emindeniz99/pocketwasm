@@ -43,7 +43,7 @@ A new project gets *Tiny*. A project that has any define of the package keeps wh
 
 ## What a server can bring later
 
-**No download brings a part of the engine that your app does not have.** So *Tiny* follows one rule: a part whose absence nobody sees before the release is in it. A part that your own C# needs may be missing, because without it that C# does not compile.
+**No download brings a part of the engine that your app does not have.** So *Tiny* follows one rule: a part whose absence nobody sees before the release is in it, but for *Sockets*, which is too large. A part that your own C# needs may be missing, because without it that C# does not compile.
 
 With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 51 such files:
 
@@ -54,9 +54,10 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | [scripts as text](../docs/scripts.md) in TypeScript, JavaScript, Lua or Python | the engine is a module too, QuickJS with 300 KB zipped, and runs as it is. Your app needs the tick *One class for all guests*, and the class that scripts use. It can come [started already](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | nothing: the tools do it |
 | programs that print, read the clock or keep files (WASI 0.1) | [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into the program. Or send [`wasi.wasm`](../plugins/wasi/README.md) with it, 4 KB |
-| programs of WASI 0.2 and 0.3 without sockets and links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
+| programs of WASI 0.2 and 0.3 without links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
 | modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins that ask a server by themselves, over `wasi:http` | the converter. At first it may ask [any server](#plugins-that-ask-a-server) |
+| plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which *Tiny* does not have. Then the converter |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
@@ -120,6 +121,8 @@ A module can ask servers over `wasi:http`, in ordinary Rust, C or JavaScript. *S
 | `api.example.com`, `api.example.com:8443`, `http://localhost:8080` | this one |
 | no line | none |
 
+With the tick *Sockets* the same list holds for [connections of a plugin's own](../docs/sockets.md#to-whom). `*` is everybody then, and a line without a port any port of that server.
+
 **Does a module come from strangers? Write a list.** For plugins of your own team leave it as it is: then a later plugin can ask a server that nobody knew on the day of the release. [The kit for a live game](../docs/live-game.md#publish) can also send the list.
 
 **An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components. A plugin can also read [an answer that stays open](../docs/components.md#an-answer-that-stays-open), such as a live table.
@@ -163,6 +166,7 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | One class for all guests, with `ScriptHost` | 56 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
 | Modules as C# | 8 | no | your C# does not compile. It is for a module that you have when you build the game |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
+| **Sockets** | 108 | no, and it is the one exception: it is more than half of all of *Tiny* | no plugin can open [a connection of its own](../docs/sockets.md), ever |
 | **Modules from a server, Requests of modules** | 5 and 24, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
 
 And the C# that one copies from the repository. Each needs C# of yours that names it, so you see before the release whether it is there:
@@ -258,7 +262,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES` and `WASM_NO_SOCKETS`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_SOCKETS`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
 **Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `PocketWasm`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 

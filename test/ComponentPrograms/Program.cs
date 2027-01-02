@@ -1,4 +1,4 @@
-// Runs components of programs for WASI with the plugins of plugins/components: programs FOLDER WASI2.wasm WASI3.wasm WASI3-FOR-TESTS.wasm EMPTY [-known LIST] [START...] or [damage COUNT SEED]. FOLDER is what prepare.py prints. The tests of 0.3 have a plugin of their own, whose folder has another name. EMPTY is a folder that this may fill. START: only programs whose names begin so.
+// Runs components of programs for WASI with the plugins of plugins/components: programs FOLDER WASI2.wasm WASI3.wasm WASI3-FOR-TESTS.wasm EMPTY [-known LIST] [START...] or [damage COUNT SEED]. FOLDER is what prepare.py prints. The tests of 0.3 have a plugin of their own, whose folder has another name. Those of sockets have sockets3.wasm too, which lies beside WASI3.wasm. EMPTY is a folder that this may fill. START: only programs whose names begin so.
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
@@ -81,6 +81,13 @@ static class Program
             string folder = Path.Combine(a[4], p[0]);
             Directory.CreateDirectory(folder);
             ComponentFile[] between = p[0].StartsWith("3-", StringComparison.Ordinal) ? official : usual;
+            if (p[0].StartsWith("3-sockets-", StringComparison.Ordinal))
+                between = new[]
+                {
+                    two,
+                    official[1],
+                    new ComponentFile(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(a[2]), "sockets3.wasm"))),
+                };
             // Whole, and in small steps.
             string wrong = One(a[0], p, between, Path.Combine(folder, "whole"), 1000000),
                 its = One(a[0], p, between, Path.Combine(folder, "steps"), 997);
@@ -224,6 +231,18 @@ static class Program
         return code == 0 && has == "until the end" ? null : "ends with " + code + " and the disk has " + has;
     }
 
+    // A client of the program: sends this, says that there is no more, and gets all that comes.
+    static string Talk(int port, string what)
+    {
+        using (var one = new System.Net.Sockets.TcpClient(System.Net.Sockets.AddressFamily.InterNetwork))
+        {
+            one.Connect("127.0.0.1", port);
+            byte[] bytes = Encoding.UTF8.GetBytes(what);
+            one.GetStream().Write(bytes, 0, bytes.Length);
+            return new StreamReader(one.GetStream()).ReadToEnd();
+        }
+    }
+
     static string One(string from, string[] p, ComponentFile[] between, string folder, long steps)
     {
         var said = new StringBuilder();
@@ -260,6 +279,10 @@ static class Program
             foreach (string one in Directory.GetFiles(start, "*", SearchOption.AllDirectories))
                 services.WriteFile(one.Substring(start.Length + 1).Replace('\\', '/'), File.ReadAllBytes(one));
         }
+        var sockets = new Sockets();
+        services.More = (s, imports) => sockets.AddTo(imports);
+        string[] talk = p.Length > 7 ? Texts(p[7]) : new string[0];
+        System.Threading.Tasks.Task<string> client = null;
         var watch = Stopwatch.StartNew();
         int code;
         try
@@ -273,6 +296,13 @@ static class Program
                     return "does not end: " + said;
                 if (!call.IsWaiting)
                     continue;
+                sockets.Update();
+                if (talk.Length > 0 && client == null && said.ToString().EndsWith("\n", StringComparison.Ordinal))
+                {
+                    int port = int.Parse(said.ToString().Split(':')[1]);
+                    client = System.Threading.Tasks.Task.Run(() => Talk(port, talk[0]));
+                    said.Clear();
+                }
                 for (int i = sleepers.Count - 1; i >= 0; i--)
                     if (sleepers[i].Until <= Stopwatch.GetTimestamp())
                     {
@@ -293,7 +323,10 @@ static class Program
         finally
         {
             services.Close();
+            sockets.Clear();
         }
+        if (talk.Length > 0 && (client == null || client.Result != talk[1]))
+            return "the client got " + (client != null ? client.Result : "no place");
         string want = p[3].Length == 0 ? "" : Texts(p[3])[0];
         return code != int.Parse(p[2]) ? "ends with " + code + ": " + said
             : want.Length > 0 && said.ToString() != want ? "says " + said

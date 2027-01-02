@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# build.sh wasi2|wasi3|wasi2http|http3 OUT.wasm: makes a plugin with clang, lld and wasm-tools. The interfaces of WASI come from its repository, by revision, into the cache the first time. FLAGS: more for clang.
+# build.sh wasi2|wasi3|wasi2http|http3|sockets3 OUT.wasm: makes a plugin with clang, lld and wasm-tools. The interfaces of WASI come from its repository, by revision, into the cache the first time. FLAGS: more for clang.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; which="$1"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"
 source="$which"; case "$which" in wasi2http) source=wasi2; FLAGS="-DHTTP2 ${FLAGS:-}" ;; esac
-case "$which" in wasi2 | wasi2http) commit=281ba75fafcd50961ef55f9e52747afcc9b71ede ;; wasi3 | http3) commit=bf2d026a9bf38c46fe157436f444ead6c2876e08 ;; *) sed -n 2p "$0"; exit 2 ;; esac
+case "$which" in wasi2 | wasi2http) commit=281ba75fafcd50961ef55f9e52747afcc9b71ede ;; wasi3 | http3 | sockets3) commit=bf2d026a9bf38c46fe157436f444ead6c2876e08 ;; *) sed -n 2p "$0"; exit 2 ;; esac
 wit="$cache/wasi-wit-$commit"
 if [ ! -d "$wit" ]; then
 	# Several may do this at once: the first one that is through wins.

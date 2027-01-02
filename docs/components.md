@@ -5,7 +5,7 @@
 - a plugin that **somebody else** made as one. [35 published ones](ready-components.md) start here;
 - a plugin **in C#**, or in JavaScript or Python as a file of its own, because their compilers make nothing else;
 - functions that the game **does not know** when it is built;
-- a program for **WASI 0.2 or 0.3**, without sockets and without links between files.
+- a program for **WASI 0.2 or 0.3**, without links between files. Sockets are there for 0.3.
 
 **The app can stay without any of it.** [One command](publish-component.md) makes an ordinary module of a component before the game gets it. 20 KB of C# then read values of any type, or none, when you write the calls yourself.
 
@@ -165,12 +165,13 @@ services.Close();
 | World | With | |
 |---|---|---|
 | `wasi:cli/command@0.2`, up to 0.2.12 | `wasi2.wasm`, 42 KB (11 KB with gzip) | cli, clocks, random, filesystem without links, io. No sockets |
-| `wasi:cli/command@0.3`, up to 0.3.3 | `wasi3.wasm`, 34 KB (10 KB) | the same without io, with async and streams. No sockets either |
+| `wasi:cli/command@0.3`, up to 0.3.3 | `wasi3.wasm`, 34 KB (10 KB) | the same without io, with async and streams |
 | both in one program | both, in one array | a program for 0.3 with a library for 0.2 |
 | `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 83 KB (23 KB) | [below](#ask-a-server) |
 | `wasi:http` 0.3, to ask | `http3.wasm` beside `wasi3.wasm`, 37 KB (11 KB) | [below](#ask-a-server) |
 | `wasi:config`, `wasi:keyvalue`, `wasi:logging` | a file of C# each | [below](#settings-values-and-lines-for-the-log) |
-| `wasi:sockets` | nothing. [A game with several players](several-players.md) has a better way. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
+| `wasi:sockets` 0.3 | `sockets3.wasm` beside `wasi3.wasm`, 35 KB (11 KB) | TCP, UDP and names, in an app with [the tick *Sockets*](sockets.md) |
+| `wasi:sockets` 0.2 | nothing | set `MissingFunctionsTrap` for a program that names them and does not call them |
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
@@ -281,4 +282,4 @@ A player can change what is on the device. Keep values that are worth something 
 - The parts of the proposal that are not in WASI 0.3: values as imports, shared memory, and the way for objects of garbage collection.
 - `WASM_NO_PAUSE` together with `WASM_COMPONENTS` does not compile.
 
-The official tests of the Component Model at commit `5a1a972d` pass, all 1,876 commands in 81 files, on .NET, Mono and il2cpp. `test/Components/run.sh` and `test/ComponentPrograms/run.sh` run them. The second one also runs the official tests of WASI, and ends with the names of those for 0.3 that it leaves out: 12 for sockets, one that is a server, and three for HTTP that `test/WasiHttp/run.sh` runs. [The research note](research/2026-12-26-components.md) has what else was tried.
+The official tests of the Component Model at commit `5a1a972d` pass, all 1,876 commands in 81 files, on .NET, Mono and il2cpp. `test/Components/run.sh` and `test/ComponentPrograms/run.sh` run them. The second one also runs the official tests of WASI, and ends with the names of those for 0.3 that it leaves out: one that is a server, and three for HTTP that `test/WasiHttp/run.sh` runs. [The research note](research/2026-12-26-components.md) has what else was tried.

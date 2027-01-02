@@ -23,7 +23,8 @@ play() { # as the editor or not, ticks, the version when it is the oldest
   echo "editor: $1, symbols: ${2:-none}${3:+, Unity $3}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
 }
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
-play false "$tiny;UNITY_WEBGL" || bad=1
+# A browser has no sockets, whatever the tick says.
+play false "${tiny/;WASM_NO_SOCKETS/};UNITY_WEBGL" || bad=1
 for editor in true false; do play $editor WASM_GUESTS 2021.3 || bad=1; done
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/pocketwasm-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"

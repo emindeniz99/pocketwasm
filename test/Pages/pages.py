@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, lower, unity or scripts. Two minutes. own: only the page that writes a component in four languages, with all of them.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, sockets, rust, components, lower, unity or scripts. Two minutes. own: only the page that writes a component in four languages, with all of them.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -142,6 +142,8 @@ if only in "text":
     # These pages go on where that one ended.
     walk("docs/new-version.md", folder)
     walk("docs/several-players.md", folder)
+if only in "sockets":
+    walk("docs/sockets.md", place("sockets"))
 if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":

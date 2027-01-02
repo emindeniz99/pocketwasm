@@ -26,6 +26,7 @@ namespace WasmTrial
                 new Part { Name = "wasi-0.2-and-0.3", Do = Programs },
                 new Part { Name = "converter", Do = Converter },
                 new Part { Name = "http-rules", Do = HttpRules },
+                new Part { Name = "sockets", Do = Connections },
                 new Part { Name = "config-values-log", Do = More },
                 new Part { Name = "use", Do = Use },
                 new Part { Name = "first-start", Do = FirstStart },
@@ -237,6 +238,22 @@ namespace WasmTrial
                 three[0],
                 three[1],
                 three[2]
+            );
+        }
+
+        // TCP, UDP and names, with a server in this app at 127.0.0.1: no permission for the network at home is in the way. The longest call is in what it says.
+        IEnumerator Connections()
+        {
+            yield return Test("each function", SocketTests.Program.Main, "door", In("sockets/door.wasm"));
+            yield return Test(
+                "a program in Rust",
+                SocketTests.Program.Main,
+                "run",
+                In("sockets/talks.txt"),
+                In("sockets/talks.wasm"),
+                In("plugins/wasi2.wasm"),
+                In("plugins/wasi3.wasm"),
+                In("plugins/sockets3.wasm")
             );
         }
 

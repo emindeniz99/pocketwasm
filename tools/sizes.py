@@ -194,6 +194,7 @@ def sentences(r):
         ("plugins/wasi/README.md", "| `Wasi`: arguments, time, random numbers, streams | ", both("WASM_NO_WASI"), " KB |"),
         ("plugins/wasi/README.md", "| `Services` without files: the same, for this plugin | ", span(*(of("WASM_NO_SERVICES") - of("WASM_NO_FILES") for of in (usual, high))), " KB |"),
         ("plugins/wasi/README.md", "| Files for programs, a tick of their own | ", both("WASM_NO_FILES"), " KB |"),
+        ("docs/sockets.md", "it adds ", both("WASM_NO_SOCKETS"), " KB to the download"),
         ("docs/stacks.md", "It is off. It adds ", "%.1f KB (%.1f" % (usual("WASM_SWITCHING") / 1000, high("WASM_SWITCHING") / 1000), " with the stripping level High"),
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),

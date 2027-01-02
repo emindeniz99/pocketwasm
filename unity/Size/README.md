@@ -5,7 +5,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, all of WebAssembly 3.0 | 251.5 | 244.0 |
+| **Full**, all of WebAssembly 3.0 | 360.3 | 361.6 |
 | **Tiny**, which a new project has | 181.2 | 176.4 |
 | Tiny, in a game that asks no server | 150.7 | 142.4 |
 | The smallest: that, without all that Tiny has for later | 113.7 | 106.1 |
@@ -27,6 +27,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Joining | 4.2 | 6.3 |
 | Services | 42.3 | 39.6 |
 | Files for programs | 10.7 | 12.3 |
+| Sockets | 108.2 | 116.6 |
 | Calls of a trap | 4.6 | 5.4 |
 | Faster on phones | 0.6 | 1.1 |
 | Unity components | 42.5 | 55.3 |
