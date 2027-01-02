@@ -3,7 +3,7 @@
 # il2cpp: the same as programs that Unity's il2cpp makes, for x64. SEED, COUNT: of the programs at random. FILL=1: only makes the files, and prints their folder. Needs what run.sh needs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/tasks.XXXX")"; mkdir "$out/files" "$out/random" "$out/ready"; code=0; what="${1:-}"
-"$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2 wasi3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done; export CONVERTER="$out/join.wasm"
+"$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2 wasi3 sockets3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done; export CONVERTER="$out/join.wasm"
 FLAGS='-DROOT="fs-tests.dir"' "$core/plugins/components/build.sh" wasi3 "$out/tests.wasm" # see test/ComponentPrograms/run.sh
 wasm-tools parse "$core/test/Components/own/host.wat" -o "$out/host.wasm"; wasm-tools parse "$here/hogs.wat" -o "$out/hogs.wasm"
 # Programs at random with streams, futures, sets, tasks and threads. What they say comes from the loader. An engine that takes other steps runs out of fuel at another place.
@@ -24,7 +24,7 @@ build() { # NAME TICKS SOURCE...: a program, and in "$out/run-NAME" the command 
   dotnet build "$out/$name" -c Release -v q -nologo -clp:NoSummary -o "$out/$name/bin" > "$out/$name.txt" || { grep -m 10 error "$out/$name.txt" | sort -u; exit 1; }
   echo "dotnet $out/$name/bin/$name.dll" > "$out/run-$name"
 }
-run() { local app; read -ra app < "$out/run-$1"; shift; "${app[@]}" "$@"; }
+run() { local app; read -ra app < "$out/run-$1"; shift; "$core/test/Sockets/six.sh" "${app[@]}" "$@"; }
 
 build official "WASM_CONVERTED;WASM_PROPOSALS" "$core"/test/Components/{Program,Host}.cs
 run official host "$out/host.wasm" || code=1
@@ -36,7 +36,8 @@ done
 run official "$out/ready" > "$out/random.txt" || { code=1; head -5 "$out/random.txt" | cut -c1-300; }; echo "at random: $(tail -1 "$out/random.txt")"
 
 build programs WASM_CONVERTED "$here"/{Program,Values,Known,Programs,Hurt}.cs
-run programs programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" "$out/wasi3.wasm" "$out/tests.wasm" || code=1
+# The tests of sockets want IPv6 too.
+run programs programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" "$out/wasi3.wasm" "$out/tests.wasm" "$out/sockets3.wasm" || code=1
 # wasi:http 0.2 and 0.3, with the rules of WasiHttp.cs. il2cpp has no server.
 build http WASM_CONVERTED "$core"/test/WasiHttp/*.cs "$core/test/Safety/Build.cs"
 real=real; [ "$what" != il2cpp ] || real=""
