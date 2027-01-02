@@ -1656,7 +1656,8 @@ static class Tests
         File.Delete("persistent/live-prices.1");
         Begin(0);
         live.Address = Address.Replace("https", "http");
-        new GameObject().AddComponent<Reader>();
+        // As from an Awake, in front of the kit's own Start.
+        live.UseText("prices", Reader.Got.Add, () => Reader.Got.Add("none"));
         Reader.Got.Clear();
         Frames(4);
         Is(

@@ -27,7 +27,7 @@ samples/scripts/host/EventStage.cs
 
 needs: an app takes a file whose parts it lacks
 samples/live-game/LivePlan.cs
-< Array.IndexOf(parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), one) < 0
+< Array.IndexOf(has, one) < 0 && !IsFrom(one, has)
 > false
 
 needs: a word of later is passed over
@@ -82,8 +82,8 @@ samples/live-game/publish.mjs
 
 needs: publish.mjs writes none
 samples/live-game/publish.mjs
-< off: false, needs: [...only, ...wants.filter(one => !only.includes(one))]
-> off: false
+< ...sums, needs: [...only, ...wants.filter(one => !only.includes(one))]
+> ...sums
 
 needs: a plan cannot name the app
 samples/live-game/LivePlugins.cs
@@ -152,8 +152,8 @@ samples/live-game/LivePlugins.cs
 
 needs: a blank too many is a word
 samples/live-game/LivePlan.cs
-< StringSplitOptions.RemoveEmptyEntries), one)
-> StringSplitOptions.None), one)
+< parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+> parts.Split(new[] { ' ' }, StringSplitOptions.None)
 
 last calls: the number of a player goes into a report
 samples/live-game/LastCalls.cs
