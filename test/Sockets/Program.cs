@@ -284,6 +284,8 @@ static class Program
         Is("a byte" + six, Send(guest, "x"), 1);
         Check("and it came" + six, Read(host, 1) == "x");
         // Half closed: the other way is still open.
+        Is("a second one, where TCP does not look at the address" + six, Call("send", guest, Out, 1, 77, 7), 1);
+        Check("and it came too" + six, Read(host, 1) == "x");
         Is("no more from here" + six, Call("shutdown", guest, 1), 0);
         Is("the other side hears it" + six, Until(() => Call("receive", host, In, 10, 0, 0)), 0);
         Is("and answers" + six, Send(host, "bye"), 3);
@@ -673,6 +675,7 @@ static class Program
                         .ToArray()
                 )
             );
+        int packets = Call("open", 2, 4);
         foreach (long[] place in new[] { new long[] { last - 5, 6 }, new long[] { -1, 6 }, new long[] { last, 6 } })
         {
             long at = place[0],
@@ -682,7 +685,7 @@ static class Program
             Traps("bind" + where, "out of bounds", () => Call("bind", s, at, length));
             Traps("lookup" + where, "out of bounds", () => Call("lookup", at, length));
             Traps("send" + where, "out of bounds", () => Call("send", s, at, length, 0, 0));
-            Traps("the address of send" + where, "out of bounds", () => Call("send", s, 0, 1, at, length));
+            Traps("the address of send" + where, "out of bounds", () => Call("send", packets, 0, 1, at, length));
             Traps("receive" + where, "out of bounds", () => Call("receive", s, at, length, 0, 0));
             Traps("the address of receive" + where, "out of bounds", () => Call("receive", s, 0, 1, at, length));
         }

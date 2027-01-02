@@ -219,7 +219,7 @@ namespace LiveGame
                 plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
             if (one.Line.timeoutSeconds > 0)
                 plugin.TimeoutSeconds = one.Line.timeoutSeconds;
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE || !WASM_NO_SOCKETS && !UNITY_WEBGL)
             if (one.Line.servers != null && one.Line.servers.Length > 0)
                 plugin.Servers = Array.FindAll(one.Line.servers, x => x != "");
 #endif

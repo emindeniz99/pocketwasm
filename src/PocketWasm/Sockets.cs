@@ -369,7 +369,7 @@ namespace PocketWasm
             int length = c.Int(2),
                 count = Math.Min(length, piece.Length);
             c.Memory.Check(c.Int(1), length);
-            IPEndPoint to = c.Int(4) != 0 ? At(c, 3) : null;
+            IPEndPoint to = c.Int(4) != 0 && !one.IsStream ? At(c, 3) : null;
             if (one.Error != 0)
                 return one.Error;
             c.Spend(count >> 2);
