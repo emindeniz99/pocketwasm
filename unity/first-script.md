@@ -98,7 +98,7 @@ You cannot pull `shop.ts` onto *Script*? Then another package of your project ta
 **A server sends JavaScript,** the script without its types. Two things make it:
 
 - **In Unity,** *Tools > WebAssembly > Write Scripts For Upload*. It asks for a folder, looks whether each script fits the apps that players have, and writes `1.0/shop.js` for app 1.0: [more on that](../docs/new-version.md#look-before-you-upload).
-- **One file by itself,** with [Node](https://nodejs.org) 22.13 or later, in the folder of your project. Node warns that this is new in it, and writes the same text as Unity:
+- **One file by itself,** with [Node](https://nodejs.org) 22.13 or later, in the folder of your project, on Windows in the bash that comes with Git. Node warns that this is new in it, and writes the same text as Unity:
 
 ```sh run
 node -p 'require("module").stripTypeScriptTypes(require("fs").readFileSync("Assets/shop.ts", "utf8"))' > shop.js
