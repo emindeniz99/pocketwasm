@@ -93,7 +93,7 @@ for one, path in zip(("wasi2", "wasi3", "tests"), a[1:]):
     add("plugins/" + one + ".wasm", read(path))
 add("programs-known.txt", read(test + "ComponentPrograms/known.txt"))
 (a,) = arguments("WasiHttp")
-for one in ("http-fields", "http-request", "http-response", "asks2", "asks3"):
+for one in ("http-fields", "http-request", "http-response", "asks2", "asks3", "pieces2", "pieces3"):
     add("http/" + one + ".wasm", small(a + "/" + one + ".wasm"))
 for one in ("wasi2http", "http3"):
     add("plugins/" + one + ".wasm", read(a + "/" + one + ".wasm"))
@@ -105,7 +105,8 @@ for one in ("shop-component", "go", "c"):
     if os.path.exists(a + "/" + one + ".wasm"):
         add("converter/" + one + ".wasm", small(a + "/" + one + ".wasm"))
 add("http/late.wasm", read(work + "/late.wasm"))
-add("http/asks.txt", read(test + "WasiHttp/programs/rust/asks.txt"))
+for one in ("asks", "pieces"):
+    add("http/" + one + ".txt", read(test + "WasiHttp/programs/rust/" + one + ".txt"))
 a = arguments("WasiMore")
 for one, path in zip(("keeps.wasm", "keeps.txt", "limits.wasm", "limits.txt", "hoards.wasm"), a[1:]):
     add("more/" + one, read(path))

@@ -1,0 +1,12 @@
+the head: 200
+a line: one
+a line: two
+a line: three
+then: end
+breaks: one
+then: error terminated
+calls that wait: 0 7 7 7 true true
+/endless: tick, and it ends: true
+/quiet: one, then nothing, and it ends: true
+a time between bytes: one, error no byte
+fast: 3000000 bytes, sum 374995128

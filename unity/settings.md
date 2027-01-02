@@ -122,7 +122,7 @@ A module can ask servers over `wasi:http`, in ordinary Rust, C or JavaScript. *S
 
 **Does a module come from strangers? Write a list.** For plugins of your own team leave it as it is: then a later plugin can ask a server that nobody knew on the day of the release. [The kit for a live game](../docs/live-game.md#publish) can also send the list.
 
-**An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
+**An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components. A plugin can also read [an answer that stays open](../docs/components.md#an-answer-that-stays-open), such as a live table.
 
 This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 151 KB and not 181. A plugin that asks a server then hears that it is denied.
 

@@ -707,6 +707,19 @@ namespace PocketWasm
                 get { return file.Length > Most; }
             }
 
+            public bool IsEmpty
+            {
+                get { return file.Length == 0; }
+            }
+
+            // What came since the last time.
+            public byte[] Take()
+            {
+                byte[] r = file.ToArray();
+                file.SetLength(0);
+                return r;
+            }
+
             // False ends the download.
             protected override bool ReceiveData(byte[] data, int length)
             {

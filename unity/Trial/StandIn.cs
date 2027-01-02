@@ -519,9 +519,11 @@ namespace UnityEngine.Networking
             return whole;
         }
 
-        internal virtual bool Take(byte[] all)
+        internal virtual bool Take(byte[] more)
         {
-            whole = all;
+            int had = whole?.Length ?? 0;
+            Array.Resize(ref whole, had + more.Length);
+            Buffer.BlockCopy(more, 0, whole, had, more.Length);
             return true;
         }
 
@@ -599,22 +601,21 @@ namespace UnityEngine.Networking
         readonly Dictionary<string, string> answered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         internal UnityWebRequestAsyncOperation Operation { get; private set; }
         float end;
-        volatile byte[] all;
         volatile string failed;
+        volatile int status;
+        volatile bool isOver;
+        volatile TcpClient client;
+        readonly Queue<byte[]> came = new Queue<byte[]>();
 
         public DownloadHandler downloadHandler;
         public UploadHandlerRaw uploadHandler;
         public int timeout,
             redirectLimit;
         public Result result { get; private set; }
-        public long responseCode { get; private set; }
+        public long responseCode { get; private set; } = -1;
         public string error { get; private set; }
 
-        // An answer comes as a whole here.
-        public ulong downloadedBytes
-        {
-            get { return (ulong)(all?.Length ?? 0); }
-        }
+        public ulong downloadedBytes { get; private set; }
 
         public UnityWebRequest(string url, string method)
         {
@@ -637,6 +638,7 @@ namespace UnityEngine.Networking
         public void Abort()
         {
             failed = "Request aborted";
+            client?.Close();
         }
 
         public static UnityWebRequest Get(string url)
@@ -672,20 +674,19 @@ namespace UnityEngine.Networking
             {
                 try
                 {
-                    using (var client = new TcpClient(uri.Host, uri.Port))
+                    using (client = new TcpClient(uri.Host, uri.Port))
                     using (NetworkStream s = client.GetStream())
                     {
                         s.Write(head, 0, head.Length);
                         s.Write(body, 0, body.Length);
-                        var got = new MemoryStream();
-                        s.CopyTo(got);
-                        all = got.ToArray();
+                        Read(s);
                     }
                 }
                 catch (Exception e)
                 {
-                    failed = e.Message;
+                    failed = failed ?? e.Message;
                 }
+                isOver = true;
             })
             {
                 IsBackground = true,
@@ -694,32 +695,76 @@ namespace UnityEngine.Networking
             return Operation = new UnityWebRequestAsyncOperation();
         }
 
+        static string Line(NetworkStream s)
+        {
+            var r = new StringBuilder();
+            for (int b; (b = s.ReadByte()) != '\n'; )
+                if (b < 0)
+                    throw new IOException("the server broke off");
+                else if (b != '\r')
+                    r.Append((char)b);
+            return r.ToString();
+        }
+
+        void Read(NetworkStream s)
+        {
+            int code = int.Parse(Line(s).Split(' ')[1]);
+            for (string line; (line = Line(s)).Length > 0; )
+                answered[line.Substring(0, line.IndexOf(':'))] = line.Substring(line.IndexOf(':') + 2);
+            status = code;
+            if (answered.ContainsKey("Transfer-Encoding"))
+                for (int n; (n = Convert.ToInt32(Line(s), 16)) > 0; Line(s))
+                    Read(s, n);
+            else
+                Read(s, int.Parse(answered["Content-Length"]));
+        }
+
+        void Read(NetworkStream s, int length)
+        {
+            var part = new byte[65536];
+            for (int n; length > 0; length -= n)
+            {
+                if ((n = s.Read(part, 0, Math.Min(length, part.Length))) <= 0)
+                    throw new IOException("the server broke off");
+                lock (came)
+                    came.Enqueue(new ReadOnlySpan<byte>(part, 0, n).ToArray());
+            }
+        }
+
         internal bool Next()
         {
-            if (all == null && failed == null && Time.realtimeSinceStartup < end)
+            bool isEnd = isOver || failed != null || Time.realtimeSinceStartup >= end;
+            if (responseCode < 0 && status != 0)
+            {
+                responseCode = status;
+                if (answered.TryGetValue("Set-Cookie", out string set))
+                    cookie = set.Split(';')[0];
+            }
+            // As the documentation has it: "the request will halt with a system error".
+            bool isMoved = responseCode / 100 == 3 && redirectLimit == 0;
+            for (; !isMoved; )
+            {
+                byte[] part;
+                lock (came)
+                    part = came.Count > 0 ? came.Dequeue() : null;
+                if (part == null)
+                    break;
+                downloadedBytes += (ulong)part.Length;
+                if (downloadHandler.Take(part))
+                    continue;
+                Abort();
+                failed = "Curl error 23: Failure writing output to destination";
+                isEnd = true;
+                break;
+            }
+            if (!isEnd)
                 return false;
             Operation.IsDone = true;
-            result = Result.ConnectionError;
-            if (all == null)
-            {
-                error = failed ?? "Request timeout";
-                return true;
-            }
-            string text = Encoding.GetEncoding(28591).GetString(all);
-            int start = text.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
-            string[] lines = text.Substring(0, start - 4).Split(new[] { "\r\n" }, StringSplitOptions.None);
-            responseCode = int.Parse(lines[0].Split(' ')[1]);
-            for (int i = 1; i < lines.Length; i++)
-                answered[lines[i].Substring(0, lines[i].IndexOf(':'))] = lines[i].Substring(lines[i].IndexOf(':') + 2);
-            if (answered.TryGetValue("Set-Cookie", out string set))
-                cookie = set.Split(';')[0];
-            // As the documentation has it: "the request will halt with a system error".
-            if (responseCode / 100 == 3 && redirectLimit == 0)
-                error = "Redirect limit exceeded";
-            else if (!downloadHandler.Take(new ReadOnlySpan<byte>(all, start, all.Length - start).ToArray()))
-                error = "Curl error 23: Failure writing output to destination";
-            else
-                result = responseCode >= 400 ? Result.ProtocolError : Result.Success;
+            error = isMoved ? "Redirect limit exceeded" : failed ?? (isOver ? null : "Request timeout");
+            result =
+                error != null ? Result.ConnectionError
+                : responseCode >= 400 ? Result.ProtocolError
+                : Result.Success;
             return true;
         }
 

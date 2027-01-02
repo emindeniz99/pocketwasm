@@ -3,7 +3,7 @@ post: 200 [] POST content-type=text/plain x-key=u 1 Grüße
 letters in a header: error ErrorCode::HttpProtocolError
 missing: 404 [] 
 large: 200 [] 300000 bytes, sum 37494610
-too large: error ErrorCode::HttpResponseBodySize
+too large: 200 [] 2000000 bytes, sum 249996496
 sent too much: error ErrorCode::HttpRequestBodySize
 moved: 302 [x-to=/scores] 
 another server: error ErrorCode::HttpRequestDenied

@@ -148,6 +148,19 @@ if only in "components":
     folder = place("components")
     walk("docs/write-component.md", folder)
     walk("docs/components.md", folder)
+    # The plugin that reads news, with the crate of test/WasiHttp and against its server.
+    news = os.path.join(folder, "news")
+    shutil.copytree("test/WasiHttp/programs/rust", news, ignore=shutil.ignore_patterns("pieces.rs"))
+    text = open(f"{news}/Cargo.toml").read()
+    open(f"{news}/Cargo.toml", "w").write(re.sub(r"(?s)\[\[bin\]\].*?\n\n", "", text))
+    open(f"{news}/src/main.rs", "w", encoding="utf-8").write(sample("docs/components.md", "use wstd::http::{Client"))
+    open(f"{news}/want.txt", "w").write("Ada 340\nGrace 290\nAlan 15\n")
+    for command in (["cargo", "build", "-q", "--release", "--locked", "--target", "wasm32-wasip2", "--manifest-path", f"{news}/Cargo.toml", "--target-dir", f"{news}/target"],
+                    ["dotnet", "run", "--project", "test/WasiHttp", "-c", "Release", "--artifacts-path", f"{news}/dotnet", "--", "run", "real", f"{news}/target/wasm32-wasip2/release/asks.wasm", f"{news}/want.txt", "plugins/components/made/wasi2http.wasm"]):
+        r = run(command)
+        if r.returncode:
+            break
+    tell("docs/components.md: a plugin that reads news", None if r.returncode == 0 else r.stdout[-1500:])
     key = re.search(r"base64: (\S+)", "".join(walk("docs/publish-component.md", folder)))
     open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
 if only == "own":

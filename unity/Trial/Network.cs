@@ -75,6 +75,8 @@ namespace WasmTrial
                     for (int at = 0, n; at < length; at += n)
                         if ((n = s.Read(body, at, length - at)) <= 0)
                             return;
+                    if (HttpTests.Program.Pieces(first[1], client))
+                        return;
                     int milliseconds = 0;
                     WasiResponse r;
                     // What came, line by line, so that the app sees what Unity made of a request.
@@ -133,6 +135,27 @@ namespace WasmTrial
 
             var o = new GameObject("Network");
             UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home } });
+            // An answer that says nothing for more than a minute, beside all else.
+            var minute = new List<string>();
+            float began = Time.realtimeSinceStartup,
+                line = 0;
+            net.Send(
+                new WasiRequest
+                {
+                    Method = "GET",
+                    Url = home + "/minute",
+                    Headers = new string[0],
+                    MaxBytes = 1000,
+                    Part = x =>
+                    {
+                        if (x.Body.Length > 0)
+                            line = Time.realtimeSinceStartup;
+                        minute.Add(x.Status > 0 ? x.Status + "" : Encoding.UTF8.GetString(x.Body).Trim());
+                        return true;
+                    },
+                },
+                x => minute.Add(x.Error + "")
+            );
             string got = null;
             WasiResponse a = null;
             IEnumerator Ask(
@@ -182,7 +205,8 @@ namespace WasmTrial
             Same("the longest answer", got, "200 1000000 bytes");
             yield return Ask("GET", "/large/3000000");
             Same("a longer one", got, "AnswerTooLong");
-            float began = Time.realtimeSinceStartup;
+            Say("the first line of an answer that stays open came after " + (line - began).ToString("F2") + " s");
+            began = Time.realtimeSinceStartup;
             yield return Ask("GET", "/never", null, null, 2);
             Same("one that never comes", got, "Unavailable");
             Say("it took " + (Time.realtimeSinceStartup - began).ToString("F1") + " s of 2");
@@ -217,9 +241,15 @@ namespace WasmTrial
             Say("what Unity sends of its own: " + got.Replace("\n", " | "));
 
             // The same programs as in the part before, now over Unity.
-            yield return Asks(home, "0.2", "asks2.wasm", "wasi2http.wasm");
-            yield return Asks(home, "0.3", "asks3.wasm", "wasi2.wasm", "wasi3.wasm", "http3.wasm");
+            yield return Asks(home, "0.2", "asks", "asks2.wasm", "wasi2http.wasm");
+            yield return Asks(home, "0.3", "asks", "asks3.wasm", "wasi2.wasm", "wasi3.wasm", "http3.wasm");
+            // Answers in pieces: each line before the next one is sent, one that breaks off, and two that the program drops, which has to end them on the server.
+            yield return Asks(home, "pieces, 0.2", "pieces", "pieces2.wasm", "wasi2http.wasm");
+            yield return Asks(home, "pieces, 0.3", "pieces", "pieces3.wasm", "wasi2.wasm", "wasi3.wasm", "http3.wasm");
             yield return FromServer(home, net);
+            for (float stop = Time.realtimeSinceStartup + 90; minute.Count < 4 && Time.realtimeSinceStartup < stop; )
+                yield return null;
+            Same("an answer that says nothing for 70 seconds", string.Join(" ", minute), "200 one two None");
             Destroy(o);
             server.Stop();
         }
@@ -309,7 +339,7 @@ namespace WasmTrial
         }
 
         // As test/WasiHttp/Program.cs does it, in frames.
-        IEnumerator Asks(string home, string what, string program, params string[] plugins)
+        IEnumerator Asks(string home, string what, string says, string program, params string[] plugins)
         {
             var o = new GameObject("Program");
             UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home }, BytesSent = 16000 });
@@ -362,7 +392,7 @@ namespace WasmTrial
             string[] got = (
                     said.ToString().Replace(home.Substring(7), "HOST").Replace(home.Substring(16), "") + end
                 ).Split('\n'),
-                want = File.ReadAllLines(In("http/asks.txt"));
+                want = File.ReadAllLines(In("http/" + says + ".txt"));
             int same = 0;
             for (int i = 0; i < want.Length; i++)
                 if (i < got.Length && got[i] == want[i])
@@ -378,6 +408,11 @@ namespace HttpTests
 {
     static partial class Program
     {
+        internal static bool Pieces(string path, TcpClient client)
+        {
+            return PiecesOver(path, client);
+        }
+
         internal static WasiResponse Answer(
             string method,
             string path,

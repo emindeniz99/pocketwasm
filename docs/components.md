@@ -164,10 +164,10 @@ services.Close();
 
 | World | With | |
 |---|---|---|
-| `wasi:cli/command@0.2`, up to 0.2.12 | `wasi2.wasm`, 41 KB (11 KB with gzip) | cli, clocks, random, filesystem without links, io. No sockets |
+| `wasi:cli/command@0.2`, up to 0.2.12 | `wasi2.wasm`, 42 KB (11 KB with gzip) | cli, clocks, random, filesystem without links, io. No sockets |
 | `wasi:cli/command@0.3`, up to 0.3.3 | `wasi3.wasm`, 34 KB (10 KB) | the same without io, with async and streams. No sockets either |
 | both in one program | both, in one array | a program for 0.3 with a library for 0.2 |
-| `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 82 KB (23 KB) | [below](#ask-a-server) |
+| `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 83 KB (23 KB) | [below](#ask-a-server) |
 | `wasi:http` 0.3, to ask | `http3.wasm` beside `wasi3.wasm`, 37 KB (11 KB) | [below](#ask-a-server) |
 | `wasi:config`, `wasi:keyvalue`, `wasi:logging` | a file of C# each | [below](#settings-values-and-lines-for-the-log) |
 | `wasi:sockets` | nothing. [A game with several players](several-players.md) has a better way. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
@@ -195,17 +195,49 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 
 - **`Hosts` says which servers, and at first it is `"*"`: any, over https and with any port.** You trust who wrote the program, for it is mostly you. `"http://*"` allows any without TLS: a request that anybody on the way can read should not go out because somebody forgot an `s`, and iOS, Android and Unity stop those at first too.
 - **Plugins of strangers? Write a list,** of whole names: `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows that server without TLS. But for the two lines above no line stands for several servers, and with an empty list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
-- **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
+- **The other rules** are sizes, seconds, requests at once and in a minute, methods. An answer that the plugin takes as it comes has [limits of its own](#an-answer-that-stays-open). A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
 - **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. So with `"*"` nobody is sent on to `http://`. Your own `send` must not follow redirects.
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
-- **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.
+- **An answer comes as the server sends it:** the status and the headers first, then the body, in each frame what has arrived. A request goes out when its body is finished, for `UnityWebRequest` takes only a whole one. Trailers are dropped.
 - **Unity takes fewer headers than the standard.** A value with a parenthesis that does not close ends in `HTTP-protocol-error`, and `UnityHttp` logs which header it was. A header without a value is left out.
 - **Values of headers are ASCII**, in `WasiHttp` for every network. An iPad refuses `ü` and Android sends other bytes for it, so a request with it ends in `HTTP-protocol-error` everywhere. In an answer Android leaves such a header out for the program, and an iPad ends the request.
 - **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
-Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. What comes before the end goes to `Part` of the request. A function that does not look at `Part` is right too, and its plugins get whole answers. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`, with pieces.
+
+### An answer that stays open
+
+A server can leave its answer open and write a line whenever it has news, such as a live table: [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html). That is plain HTTP, so PocketWasm has no class for it, and the plugin reads it by itself. In Rust, with `wstd` 0.7:
+
+```rust
+use wstd::http::{Client, Error, Request, body::util::BodyExt};
+
+#[wstd::main]
+async fn main() -> Result<(), Error> {
+    let url = std::env::args().nth(1).unwrap();
+    let answer = Client::new().send(Request::get(url).header("accept", "text/event-stream").body(())?).await?;
+    let (mut body, mut text) = (answer.into_body().into_boxed_body(), Vec::new());
+    while let Some(piece) = body.frame().await {
+        text.extend_from_slice(piece?.data_ref().unwrap());
+        // A line can come in two pieces, and two lines in one.
+        while let Some(end) = text.iter().position(|b| *b == b'\n') {
+            let line = String::from_utf8(text.drain(..=end).collect())?;
+            if let Some(news) = line.strip_prefix("data:") { println!("{}", news.trim()); }
+        }
+    }
+    Ok(())
+}
+```
+
+- **It stays open while something comes.** `HttpRules.Seconds`, 30 at first, counts until the head is there, and then from one byte to the next. So let your server write a line every 15 seconds, such as `: still here`, and it stays open for hours in each app that is out. If your server cannot do that, set `Seconds = 3600` before the release. A plugin can ask for less, with `between-bytes-timeout`.
+- **It can break off at any time,** and then reading ends with an error: `connection-terminated`, or `connection-read-timeout` when no byte came for so long. So it is when the phone drops the connection of an app in the background. Ask again, and wait longer each time.
+- **Drop the body, and the request ends** on the network too. With 0.3 that takes up to 0.2 seconds while nothing comes.
+- **It counts as one of the 4 requests at once** for as long as it is open.
+- **A plugin that reads too slowly** gets the error `HTTP-response-body-size` when more than `BytesHeld` waits, 4 MB for all bodies together. Unity's network cannot wait for a plugin. One of `HttpClient` does, and nothing is lost there.
+- **A script as text** gets news when your game gives it a function for them: a method of a class with `[Guest]` that returns a `Task<string>`, and your C# reads the answer.
+- **In a WebGL build** nobody has tried it, and [Unity's page](https://docs.unity.com/en-us/engine/6000.0/manual/platform-specific/webgl/develop/networking) does not say whether the bytes come before the end there. If they do not, an answer that ends comes as a whole, and one that never ends gives nothing.
 
 ## Settings, values and lines for the log
 

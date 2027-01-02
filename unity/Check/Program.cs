@@ -1808,7 +1808,7 @@ static class Program
         Is(
             "elsewhere",
             string.Join(" ", new[] { 301, 302, 303, 307, 308, 309 }.Select(x => ask(x, true, "b").Split(' ')[0])),
-            "301 302 303 307 308 Unavailable"
+            "301 302 303 307 308 Terminated"
         );
         UnityWebRequest.Cookies.Clear();
         net.KeepsCookies = true;
@@ -1861,6 +1861,98 @@ static class Program
         Frames(1);
         UnityWebRequest.Slow = false;
         Is("a request that the game stops", odd + " " + (long_.Stop == null), "Unavailable True");
+        // An answer that the program takes as it comes: the head, each piece in the frame of its arrival, and the end or what broke it off.
+        net.KeepsCookies = false;
+        foreach (string end in new[] { "ends", "breaks", "stops", "is too much" })
+        {
+            UnityWebRequest.Live = new Queue<byte[]>();
+            UnityWebRequest.Headers["x-b"] = "c";
+            var parts = new List<string>();
+            var live = new WasiRequest
+            {
+                Method = "GET",
+                Url = "https://api.example.com/gold",
+                Headers = new string[0],
+                MaxBytes = 100,
+                Seconds = 5,
+                Part = x =>
+                {
+                    parts.Add(
+                        x.Status + string.Join("=", x.Headers) + ":" + System.Text.Encoding.UTF8.GetString(x.Body)
+                    );
+                    return false;
+                },
+            };
+            net.Send(live, x => parts.Add("end " + x.Error));
+            string frames = UnityWebRequest.LastTimeout + " ";
+            Action frame = () =>
+            {
+                Frames(1);
+                frames += string.Join(" ", parts) + "; ";
+                parts.Clear();
+            };
+            UnityWebRequest.Cookies.Clear();
+            frame();
+            frame();
+            frame();
+            frames += UnityWebRequest.Cookies.Count + " ";
+            UnityWebRequest.Live.Enqueue(new byte[] { 65, 66 });
+            UnityWebRequest.Live.Enqueue(new byte[] { 67 });
+            frame();
+            frame();
+            UnityWebRequest.Live.Enqueue(new byte[end == "is too much" ? 101 : 0]);
+            if (end == "breaks")
+                UnityWebRequest.IsDown = true;
+            else if (end == "stops")
+                live.Stop();
+            else if (end == "ends")
+                UnityWebRequest.Live = null;
+            frame();
+            frame();
+            UnityWebRequest.IsDown = false;
+            UnityWebRequest.Live = null;
+            // The head is complete in the frame behind the one that has its first line. Then its cookies go too.
+            Is(
+                "an answer in pieces that " + end,
+                frames,
+                "0 ; 200x-b=c:; ; 1 0:ABC; ; "
+                    + (
+                        end == "ends" ? "end None"
+                        : end == "is too much" ? "end AnswerTooLong"
+                        : "end Terminated"
+                    )
+                    + "; ; "
+            );
+        }
+        // Nothing in the first frame, and then the head and its body at once.
+        UnityWebRequest.Live = new Queue<byte[]>();
+        UnityWebRequest.IsSilent = true;
+        string atOnce = "";
+        net.Send(
+            new WasiRequest
+            {
+                Method = "GET",
+                Url = "https://api.example.com/gold",
+                Headers = new string[0],
+                MaxBytes = 100,
+                Seconds = 5,
+                Part = x =>
+                {
+                    atOnce += x.Status + ":" + x.Body.Length + " ";
+                    return true;
+                },
+            },
+            x => atOnce += x.Error
+        );
+        Frames(2);
+        atOnce += "| ";
+        UnityWebRequest.IsSilent = false;
+        UnityWebRequest.Live.Enqueue(new byte[3]);
+        Frames(1);
+        UnityWebRequest.Live = null;
+        Frames(1);
+        Is("the head and the body in one frame", atOnce, "| 200:0 0:3 None");
+        UnityWebRequest.Headers.Clear();
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
         for (int i = 0; i < 150; i++)

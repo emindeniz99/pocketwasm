@@ -1,4 +1,4 @@
-// wasi:http 0.2 for programs that ask, behind wasi2.c, because a body is a stream of its wasi:io. A game gets a request as a whole and gives an answer as a whole, so bodies never wait, and a request goes out when its body is finished.
+// wasi:http 0.2 for programs that ask, behind wasi2.c, because a body is a stream of its wasi:io. A game gets a request as a whole, so it goes out when its body is finished. The body of an answer comes as the network has it.
 #include "http.h"
 
 #define OUTGOING "wasi:http/outgoing-handler" V
@@ -51,7 +51,11 @@ static int stateOf(Exchange *x) {
 
 // ---- for wasi2.c: streams over a body, and pollables of a future
 
-static int bodyRead(Node *file, u8 *to, u32 length, i64 at) { return httpRead(file->file, 1, at, to, length); }
+// An app that gives whole answers reads from a place, and another one goes on by itself.
+static int bodyRead(Node *file, u8 *to, u32 length, i64 at) {
+	int r = length ? httpRead(file->file, 1, at, to, length) : 0;
+	return r < 0 && r != NONE ? r - OF_HTTP : r;
+}
 // What the rules do not take is an error of the request, and the answer says which. The stream takes the rest and forgets it.
 static int bodyWrite(Node *file, const u8 *from, u32 length) {
 	Exchange *x = (Exchange *)file;
@@ -59,7 +63,8 @@ static int bodyWrite(Node *file, const u8 *from, u32 length) {
 	if (!x->error) { int r = httpWrite(file->file, from, length); if (r < 0) x->error = -r; }
 	return length;
 }
-static int hasCome(Node *n) { Exchange *x = (Exchange *)n->next; return stateOf(x) != 0; }
+// flags: of a body, and not the future. Without room, read takes nothing.
+static int hasCome(Node *n) { Exchange *x = (Exchange *)n->next; return n->flags ? httpRead(x->n.file, 1, 0, 0, 0) != NONE : stateOf(x) != 0; }
 // Nobody else can finish the body while the program waits for the answer to it.
 static void mustGoOut(Node *n) { Exchange *x = (Exchange *)n->next; if (!x->sent && !x->error) x->error = WRITE_TIME + 1; }
 
@@ -98,7 +103,9 @@ EXPORT(OUTGOING, "handle") void *handle(int request, int has, int options) {
 	Request *r = rep_request(request);
 	if (!r->x) { r->x = begin(); r->x->finished = 1; }
 	Exchange *x = r->x;
-	x->time = timeOf(has ? optionsOf(options) : 0);
+	Options *o = has ? optionsOf(options) : 0;
+	x->time = timeOf(o);
+	if (!x->error) inPieces(x->n.file, o);
 	if (has) dropOptionsHandle(options);
 	*(x->line = NEW(Line)) = r->line; x->fields = r->fields;
 	r->line = (Line){0}; r->fields = 0;
@@ -162,7 +169,7 @@ T_("[static]incoming-body.finish") int finishIncoming(int body) { drop_incoming(
 T_("[dtor]future-trailers") void dropTrailers(Part *p) { leaveRoom(p); }
 M_("future-trailers.subscribe") int whenTrailers(Part *p) { return pollable(0); }
 M_("future-trailers.get") void *getTrailers(Part *p) { R8(0) = 1; R8(8) = p->used; if (!p->used) { p->used = 1; R8(16) = 0; R8(24) = 0; } return result; }
-T_("http-error-code") void *errorOf(Node *n) { R8(0) = 0; return result; }
+T_("http-error-code") void *errorOf(Node *n) { R8(0) = n->code >= OF_HTTP; tellError(n->code - OF_HTTP - 1, 8); return result; }
 
 // ---- the side of a server. Nobody can give such a request to a program here, so nobody gets to these.
 

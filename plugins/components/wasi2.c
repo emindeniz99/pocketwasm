@@ -7,6 +7,8 @@ static int bodyRead(Node *file, u8 *to, u32 length, i64 at);
 static int bodyWrite(Node *file, const u8 *from, u32 length);
 static int hasCome(Node *n);
 static void mustGoOut(Node *n);
+// Errors of a request, beside those of files.
+enum { OF_HTTP = 256 };
 
 #define IO "wasi:io/streams" V
 #define POLL "wasi:io/poll" V
@@ -63,7 +65,7 @@ EXPORT(POLL, "poll") void *poll(Node **all, u32 count) {
 	return result;
 }
 
-// ---- streams: a file from a place on, or one of the streams of the program. Nothing here waits, so each is always ready.
+// ---- streams: a file from a place on, or one of the streams of the program. Only the body of an answer waits, and all else is always ready.
 
 static Node *stream(Node *file, i64 at) { Node *n = make(); n->next = file; n->at = at; return n; }
 static Node *standard(int number) { Node *f = make(); f->file = number; f->refs = 1; Node *n = stream(f, -1); return n; }
@@ -73,7 +75,12 @@ EXPORT(IO, "[dtor]output-stream") void dropOutput(Node *n) { dropStream(n); }
 EXPORT("wasi:cli/stdin" V, "get-stdin") int getStdin(void) { return newInput(standard(0)); }
 EXPORT("wasi:cli/stdout" V, "get-stdout") int getStdout(void) { return newOutput(standard(1)); }
 EXPORT("wasi:cli/stderr" V, "get-stderr") int getStderr(void) { return newOutput(standard(2)); }
-EXPORT(IO, "[method]input-stream.subscribe") int whenInput(Node *n) { return pollable(0); }
+EXPORT(IO, "[method]input-stream.subscribe") int whenInput(Node *n) {
+	if (!n->next->kind) return pollable(0);
+	Node *p = make();
+	p->next = keep(n->next); p->kind = EXCHANGE; p->flags = 1;
+	return newPollable(p);
+}
 EXPORT(IO, "[method]output-stream.subscribe") int whenOutput(Node *n) { return pollable(0); }
 
 // An error of a stream. e: 0 when it is at its end. at: where the variant stands.
@@ -86,38 +93,41 @@ static void *broken(int e, int at) {
 EXPORT(ERROR, "[dtor]error") void dropError(Node *n) { drop(n); }
 EXPORT(ERROR, "[method]error.to-debug-string") void *debug(Node *n) {
 	static u8 words[] = "error 00";
-	words[6] = '0' + n->code / 10; words[7] = '0' + n->code % 10;
+	words[6] = '0' + n->code % OF_HTTP / 10; words[7] = '0' + n->code % OF_HTTP % 10;
 	R(0) = (u32)words; R(4) = 8;
 	return result;
 }
-EXPORT(TYPES, "filesystem-error-code") void *codeOf(Node *n) { R8(0) = 1; R8(1) = named(n->code); return result; }
+EXPORT(TYPES, "filesystem-error-code") void *codeOf(Node *n) { R8(0) = n->code < OF_HTTP; R8(1) = named(n->code); return result; }
 
 enum { CHUNK = 1 << 16 };
-// How many bytes came, or an error below 0.
-static int readSome(Node *n, u8 *to, u32 length) {
-	int r = n->next->kind ? bodyRead(n->next, to, length, n->at) : move(n->next->file, to, length, 0, n->at);
+// How many bytes came, NONE, or an error below 0.
+static int readSome(Node *n, u8 *to, u32 length, int waits) {
+	int r;
+	while ((r = n->next->kind ? bodyRead(n->next, to, length, n->at) : move(n->next->file, to, length, 0, n->at)) == NONE && waits) wait_(INT64_MAX);
 	if (r > 0 && n->at >= 0) n->at += r;
 	return r;
 }
-static void *readList(Node *n, u64 length) {
+static void *readList(Node *n, u64 length, int waits) {
 	u32 most = length < CHUNK ? length : CHUNK;
 	u8 *to = give(most, 1);
-	int r = readSome(n, to, most);
-	if (r < 0 || (r == 0 && most > 0)) return broken(-r, 4);
+	int r = readSome(n, to, most, waits);
+	if (r == NONE) r = 0;
+	else if (r < 0 || (r == 0 && most > 0)) return broken(-r, 4);
 	R8(0) = 0; R(4) = (u32)to; R(8) = r;
 	return result;
 }
-static void *skip(Node *n, u64 length) {
+static void *skip(Node *n, u64 length, int waits) {
 	u32 most = length < CHUNK ? length : CHUNK;
-	int r = readSome(n, give(most, 1), most);
-	if (r < 0 || (r == 0 && most > 0)) return broken(-r, 8);
+	int r = readSome(n, give(most, 1), most, waits);
+	if (r == NONE) r = 0;
+	else if (r < 0 || (r == 0 && most > 0)) return broken(-r, 8);
 	R8(0) = 0; R64(8) = r;
 	return result;
 }
-EXPORT(IO, "[method]input-stream.read") void *readStream(Node *n, u64 length) { return readList(n, length); }
-EXPORT(IO, "[method]input-stream.blocking-read") void *blockingRead(Node *n, u64 length) { return readList(n, length); }
-EXPORT(IO, "[method]input-stream.skip") void *skipStream(Node *n, u64 length) { return skip(n, length); }
-EXPORT(IO, "[method]input-stream.blocking-skip") void *blockingSkip(Node *n, u64 length) { return skip(n, length); }
+EXPORT(IO, "[method]input-stream.read") void *readStream(Node *n, u64 length) { return readList(n, length, 0); }
+EXPORT(IO, "[method]input-stream.blocking-read") void *blockingRead(Node *n, u64 length) { return readList(n, length, 1); }
+EXPORT(IO, "[method]input-stream.skip") void *skipStream(Node *n, u64 length) { return skip(n, length, 0); }
+EXPORT(IO, "[method]input-stream.blocking-skip") void *blockingSkip(Node *n, u64 length) { return skip(n, length, 1); }
 
 static int writeAll(Node *n, const u8 *from, u32 length) {
 	while (length > 0) {
@@ -143,18 +153,19 @@ static void *zeroes(Node *n, u64 length) {
 }
 EXPORT(IO, "[method]output-stream.write-zeroes") void *writeZeroes(Node *n, u64 length) { return zeroes(n, length); }
 EXPORT(IO, "[method]output-stream.blocking-write-zeroes-and-flush") void *flushZeroes(Node *n, u64 length) { return zeroes(n, length); }
-static void *splice(Node *n, Node *from, u64 length) {
+static void *splice(Node *n, Node *from, u64 length, int waits) {
 	u32 most = length < CHUNK ? length : CHUNK;
 	u8 *b = give(most, 1);
-	int r = readSome(from, b, most);
-	if (r < 0 || (r == 0 && most > 0)) return broken(-r, 8);
+	int r = readSome(from, b, most, waits);
+	if (r == NONE) r = 0;
+	else if (r < 0 || (r == 0 && most > 0)) return broken(-r, 8);
 	int e = writeAll(n, b, r);
 	if (e) return broken(e, 8);
 	R8(0) = 0; R64(8) = r;
 	return result;
 }
-EXPORT(IO, "[method]output-stream.splice") void *spliceStream(Node *n, Node *from, u64 length) { return splice(n, from, length); }
-EXPORT(IO, "[method]output-stream.blocking-splice") void *blockingSplice(Node *n, Node *from, u64 length) { return splice(n, from, length); }
+EXPORT(IO, "[method]output-stream.splice") void *spliceStream(Node *n, Node *from, u64 length) { return splice(n, from, length, 0); }
+EXPORT(IO, "[method]output-stream.blocking-splice") void *blockingSplice(Node *n, Node *from, u64 length) { return splice(n, from, length, 1); }
 
 // ---- files
 

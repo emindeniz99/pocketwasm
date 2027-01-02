@@ -33,10 +33,13 @@ interface http {
     read: func(request: s32, what: s32, at: s32, to: list<u8>) -> s32;
     close: func(request: s32);
     wait: func(nanoseconds: s64);
+    // Before send: the answer as it comes. Then read says -100 when nothing is there yet.
+    %stream: func(request: s32, nanoseconds: s64) -> s32;
 }
 
 interface async-http {
     answer: async func(request: s32);
+    more: async func(request: s32, nanoseconds: s64);
 }
 
 world wasi2 {

@@ -36,7 +36,7 @@ For `wasi:http`:
 - A program that never finishes the body of a request and waits for the answer gets `connection-write-timeout`.
 - Names of headers that belong to the connection, such as `host` and `transfer-encoding`, are `forbidden`. All headers together have at most 64 KB; more is `size-exceeded` in 0.3 and stops the program in 0.2, which has no word for it.
 - A name keeps the letters of its first time: `Foo` behind `foo` becomes `foo`.
-- `between-bytes-timeout` can be set and does nothing.
+- `between-bytes-timeout` counts while the program waits for the body. The two others count together, until the head is there.
 - The functions for servers of 0.2 are there and stop the program.
 
 ## Tests

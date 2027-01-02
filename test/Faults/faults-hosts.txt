@@ -152,7 +152,7 @@ PocketWasm/WasiHttp.cs
 
 http: a refusal costs nothing
 PocketWasm/WasiHttp.cs
-< if (isTooLong || more.Length > rules.BytesHeld - held - sending) c.Spend(1000);
+< if (isTooLong || more.Length > Room) c.Spend(1000);
 > ;
 
 http: requests in a minute have no limit
@@ -177,8 +177,8 @@ PocketWasm/WasiHttp.cs
 
 http: a request whose time is over goes on
 PocketWasm/WasiHttp.cs
-< Set(one, new WasiResponse { Error = HttpError.Timeout }); Stop(one);
-> Set(one, new WasiResponse { Error = HttpError.Timeout });
+< if (error != HttpError.None) Stop(one);
+> ;
 
 http: the requests of the program before go on
 PocketWasm/WasiHttp.cs
@@ -197,8 +197,8 @@ PocketWasm/WasiHttp.cs
 
 http: an answer may have any length
 PocketWasm/WasiHttp.cs
-< r.Body.Length > rules.BytesReceived
-> r.Body.Length < 0
+< !one.InPieces && more.Length > rules.BytesReceived
+> false
 
 http: a second answer counts too
 PocketWasm/WasiHttp.cs
@@ -207,7 +207,7 @@ PocketWasm/WasiHttp.cs
 
 http: an answer behind the end of the time counts
 PocketWasm/WasiHttp.cs
-< one.Answer == null && Place(one) >= 0
+< !one.IsOver && Place(one) >= 0
 > Place(one) >= 0
 
 http: the time never ends
@@ -227,8 +227,128 @@ PocketWasm/WasiHttp.cs
 
 http: a body that was read stays
 PocketWasm/WasiHttp.cs
-< if (c.Int(1) != 0 && from + count == all.Length) LetGo(one);
+< else if (isBody && from + count == all) { LetGo(one);
+> else if (isBody && from + count == all) {
+
+http: an app says that it gives pieces and gives the whole
+PocketWasm/WasiHttp.cs
+< one.InPieces = true;
+> one.InPieces = false;
+
+http: a request that is out asks for pieces
+PocketWasm/WasiHttp.cs
+< if (one.IsSent) return -(int)HttpError.ProtocolError; one.InPieces
+> one.InPieces
+
+http: an answer in pieces has no more bytes than a whole one
+PocketWasm/WasiHttp.cs
+< !one.InPieces && more.Length > rules.BytesReceived
+> more.Length > rules.BytesReceived
+
+http: the time of an answer in pieces counts for all of it
+PocketWasm/WasiHttp.cs
+< one.IsOver = !isPart || error != HttpError.None; one.Until = After(one.Pause);
+> one.IsOver = !isPart || error != HttpError.None;
+
+http: the time goes on while bytes wait for the program
+PocketWasm/WasiHttp.cs
+< !one.IsOver && one.Length == 0 && one.Until <= now
+> !one.IsOver && one.Until <= now
+
+http: an answer that breaks off ends well
+PocketWasm/WasiHttp.cs
+< return one.IsOver ? -(int)one.Error : NotYet;
+> return one.IsOver ? 0 : NotYet;
+
+http: an answer in pieces is at its end when nothing is there yet
+PocketWasm/WasiHttp.cs
+< return one.IsOver ? -(int)one.Error : NotYet;
+> return -(int)one.Error;
+
+http: any number of bytes may wait
+PocketWasm/WasiHttp.cs
+< error == HttpError.None && more.Length > Room
+> more.Length < 0
+
+http: bytes that were read still count as waiting
+PocketWasm/WasiHttp.cs
+< one.Length -= count; held -= count;
+> one.Length -= count;
+
+http: a network that could wait is never told to
+PocketWasm/WasiHttp.cs
+< return one.Coming + one.Length <= rules.BytesReceived / 2;
+> return true;
+
+http: single bytes that nobody looked at cost nothing
+PocketWasm/WasiHttp.cs
+< return 100 + (a?.Body?.Length ?? 0);
+> return a?.Body?.Length ?? 0;
+
+http: pieces that are one array lose their order
+PocketWasm/WasiHttp.cs
+< end = one.Length;
+> end = 0;
+
+http: a wait for more hears nothing of a piece
+PocketWasm/WasiHttp.cs
+< news = true; Wake(one);
+> news = true; if (!isPart) Wake(one);
+
+http: a wait for more has no end by itself
+PocketWasm/WasiHttp.cs
+< one.WaitUntil = After(c.Long(1) / 1e9);
 > ;
+
+http: a request is over with the first piece of its answer
+PocketWasm/WasiHttp.cs
+< if (!next.IsPart) {
+> {
+
+http 0.2 and 0.3: the program's own time between two pieces counts for nothing
+components/http.h
+< o && o->has[2] && o->time[2] <= INT64_MAX ? (i64)o->time[2] : INT64_MAX
+> INT64_MAX
+
+http 0.2 and 0.3: nobody asks for pieces
+components/http.h
+< { httpStream(
+> { if (0) httpStream(
+
+http 0.2: a program waits for bytes by going round
+components/http2.c
+< n->flags ? httpRead(x->n.file, 1, 0, 0, 0) != NONE
+> n->flags ? 1
+
+http 0.2: a body that broke off is at its end
+components/http2.c
+< return r < 0 && r != NONE ? r - OF_HTTP : r;
+> return r < 0 && r != NONE ? 0 : r;
+
+http 0.2: an error of a body has no name
+components/http2.c
+< R8(0) = n->code >= OF_HTTP;
+> R8(0) = 0;
+
+http 0.2: a read that waits comes back with nothing
+components/wasi2.c
+< == NONE && waits) wait_(INT64_MAX);
+> == NONE && 0) ;
+
+http 0.3: a request goes on that nobody reads while nothing comes
+components/http3.c
+< said = isLeft(f->stream); continue;
+> continue;
+
+http 0.3: a request goes on that nobody reads
+components/http3.c
+< endBody(f->stream); httpClose(f->id);
+> endBody(f->stream);
+
+http 0.3: a body that broke off is at its end
+components/http3.c
+< if (r < 0 && r != NONE) {
+> if (0) {
 
 http 0.2 and 0.3: a name keeps the letters of the last time
 components/http.h
@@ -499,3 +619,33 @@ unity: another number of steps counts only for the next module
 unity/Components/WasmBehaviour.cs
 < isTelling = false; limits.Fuel = Most; if (away != null || starting != null)
 > isTelling = false; if (away != null || starting != null)
+
+unity: an answer in pieces comes only at its end
+unity/Components/UnityHttp.cs
+< looks?.Invoke(); Http?.Update();
+> Http?.Update();
+
+unity: an answer in pieces ends with the time of a whole one
+unity/Components/UnityHttp.cs
+< q.Part != null ? 0 : Math.Max(
+> Math.Max(
+
+unity: the headers are those that came with the first line
+unity/Components/UnityHttp.cs
+< (++seen == 2 || !got.IsEmpty)
+> ++seen > 0
+
+unity: the cookies of an open answer stay until its end
+unity/Components/UnityHttp.cs
+< Forget(q); q.Part(Head(ask));
+> q.Part(Head(ask));
+
+unity: an answer that brings too much breaks off without a reason
+unity/Components/UnityHttp.cs
+< if (got.IsFull) return;
+> ;
+
+unity: a piece comes again with the next one
+unity/Components/WasmBehaviour.cs
+< file.SetLength(0);
+> ;

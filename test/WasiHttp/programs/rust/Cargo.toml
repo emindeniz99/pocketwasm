@@ -7,6 +7,10 @@ edition = "2021"
 anyhow = "1"
 wstd = "=0.7.0"
 
+[[bin]]
+name = "pieces"
+path = "src/pieces.rs"
+
 [profile.release]
 opt-level = "s"
 lto = true
