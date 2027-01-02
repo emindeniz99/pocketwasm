@@ -18,7 +18,7 @@ namespace WasmTrial
     public sealed partial class Trial
     {
         // As much of HTTP/1.1 as this needs: one request for each connection, and a thread for each.
-        static TcpListener Serve()
+        static TcpListener Serve(Action<TcpClient> talk)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -29,7 +29,7 @@ namespace WasmTrial
                     for (; ; )
                     {
                         TcpClient one = listener.AcceptTcpClient();
-                        new System.Threading.Thread(() => Talk(one)) { IsBackground = true }.Start();
+                        new System.Threading.Thread(() => talk(one)) { IsBackground = true }.Start();
                     }
                 }
                 // It was stopped.
@@ -113,7 +113,7 @@ namespace WasmTrial
 
         IEnumerator Network()
         {
-            TcpListener server = Serve();
+            TcpListener server = Serve(Talk);
             string home = "http://127.0.0.1:" + ((IPEndPoint)server.LocalEndpoint).Port;
             // What nobody has written down: how Unity ends a request on this platform when it may not follow a redirect.
             using (var ask = new UnityWebRequest(home + "/moved", "GET"))

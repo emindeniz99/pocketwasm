@@ -4,7 +4,7 @@ Six things: an app that tries the engine on a phone by itself, a short list for 
 
 ## The app that tries everything
 
-[Trial](Trial) has 25 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, how deep the stack goes, and [the faults of others](#the-faults-of-others). It needs no hand.
+[Trial](Trial) has 26 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, answers that come in pieces, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, how deep the stack goes, and [the faults of others](#the-faults-of-others). It needs no hand.
 
 ### One command
 

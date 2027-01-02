@@ -23,17 +23,27 @@ With 6000.7 both devices then had 643 of 643 checks right. The longest call was 
 |---|---|---|
 | each version on both | the status and the headers come only with the first byte of the body | the server writes a line at once, such as `: hello` |
 | iPad with 6000.3 | small pieces are held back until the end, without a `Content-Type` and with `text/plain`. At once with `text/event-stream`, `application/json`, `application/x-ndjson`, `application/octet-stream`, `text/html`, or with `X-Content-Type-Options: nosniff` | the server says what it sends |
-| iPad with 6000.3 | an answer in chunks that breaks off has the result `Success`, no error, and 4 of its 8 bytes. With 6000.7 and on the Moto it is a `ConnectionError`. By Unity's notes iOS went from Apple's network code to curl with 6000.5 | the server says the length, or the program looks for an end |
+| iPad with 6000.3 | an answer in chunks that breaks off has the result `Success`, no error, and 4 of its 8 bytes. One with a `Content-Length` is an error there too. With 6000.7 and on the Moto it is a `ConnectionError`. By Unity's notes iOS went from Apple's network code to curl with 6000.5 | the server says the length, or the program looks for an end |
 | Unity 6 on Android, from 6000.7 on iOS too | while an answer stays open, other requests to the same server go one after the other, over HTTP/1.1 | HTTP/2, or a line of C#: [two requests in one frame](2027-01-02-two-requests-in-one-frame.md) |
 
 [The guide](../components.md#ask-a-server) says all four.
 
 An answer that says nothing for 70 seconds stayed open on both, and the first line of one was there after 0.01 to 0.02 seconds.
 
+### The app in the background for a minute
+
+An answer without an end, from a public server over https, one run each:
+
+| | In the second of coming back |
+|---|---|
+| Moto and iPad with 6000.7 | `AnswerTooLong`: more than the 1,000,000 bytes that the test allowed. The pieces went on arriving, it seems, and nobody took them while the app slept |
+| iPad with 6000.3 | `Terminated` |
+
+A Rust program that waited for the next line of a server inside the app went on after that minute on the iPad. On the Moto it wrote nothing in that run, and why is not known yet.
+
 ## Open
 
 - **Seen once each, with 6000.3:** "the other way is open" was wrong on the iPad, and on the Moto a server that reads slowly never made the sending wait. The second may be our test, which hopes for a small buffer of the system.
-- The app in the background while an answer is open was not tried yet.
 
 ## What we take from it
 

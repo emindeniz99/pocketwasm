@@ -40,6 +40,7 @@ namespace WasmTrial
                 new Part { Name = "events", Do = Events },
                 new Part { Name = "frames", Do = Frames },
                 new Part { Name = "network", Do = Network },
+                new Part { Name = "streams", Do = Streams },
                 new Part { Name = "known-faults", Do = KnownFaults },
                 new Part { Name = "speed", Do = Speed },
                 new Part { Name = "engines", Do = Engines },
