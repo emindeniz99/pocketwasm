@@ -29,7 +29,7 @@ The middle line has two more faults, which the first one hid. Both are repaired.
 
 With the repair the whole program of `test/Sockets` was right in 390 of 390 runs with frames of 0 to 50 ms and pieces of other sizes, on .NET.
 
-After the repair no socket was open half a second after the program let go of the last one, and the memory of the store was the same after 30, 300 and 1500 listeners, so no thread stays behind.
+After the repair no socket was open three seconds after the program let go of the last one, in 20000 of 20000 seeds. Half a second is too short in 2 of 6000, where the app leaves out more than eight of ten frames of 50 ms. The memory of the store was the same after 30, 300 and 1500 listeners, so no thread stays behind.
 
 ## What stays to do
 

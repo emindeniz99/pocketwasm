@@ -1,4 +1,4 @@
-// Ordinary Rust that listens, connects, lets guests in and lets go of all of it in any order, over the network of ../Net.cs. Argument: a seed. It says nothing but "end", half a second after it has let go of the last one.
+// Ordinary Rust that listens, connects, lets guests in and lets go of all of it in any order, over the network of ../Net.cs. Argument: a seed. It says nothing but "end", three seconds after it has let go of the last one: an app that leaves out nine of ten frames needs more than half a second.
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
@@ -77,7 +77,7 @@ fn main() -> std::io::Result<()> {
         }
     }
     drop((doors, pairs, outside));
-    std::thread::sleep(Duration::from_millis(500));
+    std::thread::sleep(Duration::from_millis(3000));
     println!("end");
     Ok(())
 }
