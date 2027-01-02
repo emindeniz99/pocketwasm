@@ -25,7 +25,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
 | events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
 | stacks of plugins | servers | the same: `stacks-1` | **you** |
-| the functions `app`, `http` and `sockets` of `Services`, `WasiHttp` and `Sockets` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
+| the functions `app`, `http`, `sockets` and `wasm` of `Services`, `WasiHttp`, `Sockets` and `Joiner` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
 | the function `app_event` of a plugin, and its numbers | servers | nothing: [they never change](doors.md#what-the-app-tells-a-module). A new number comes behind the last, and a plugin passes over one that it does not know | nobody |
 | what a plugin asks: `HAS-gift` for `gift`, and `[static]hero.HAS-fly` for `[method]hero.fly`, of the type `:i` | servers | nothing: [it never changes](doors.md#what-a-module-asks-the-app). With another type it is a function that apps of before do not have. The generator writes it, `Imports.Asked` in the core reads it, and so does `needs` in `tools/scripts/lower.mjs` | nobody |
 | the words of `Module.Parts` | servers | each word. A new part has a new one | nobody |

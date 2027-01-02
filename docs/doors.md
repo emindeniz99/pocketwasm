@@ -10,7 +10,7 @@ An app with this engine stays on phones for years, and a plugin of a later day h
 4. **An error is a number below 0,** out of a list that only grows at its end.
 5. **An answer may come later.** Each function can hold up the call until the game has an answer: the game goes on, and so do the other stacks of the module. That works in a call over many frames, `Begin`.
 
-Rule 3 holds for the modules `app`, `http` and `sockets`, and for `guest`, which [script engines](another-engine.md) ask. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
+Rule 3 holds for the modules `app`, `http`, `sockets` and `wasm`, and for `guest`, which [script engines](another-engine.md) ask. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
 
 ```c
 __attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);
@@ -30,7 +30,7 @@ if (has_gift()) gift(5);
 
 - **`HAS-` stands before the name of the function,** and the module is that of the function. The game does nothing for it.
 - **To ask is what lets the function be missing.** The module starts without it. A function that it imports and never asks for is needed as before.
-- **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app`, `http` and `sockets` it gives -52, as rule 3 says.
+- **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app`, `http`, `sockets` and `wasm` it gives -52, as rule 3 says.
 - **An object of the game:** `[static]hero.HAS-fly` asks for `[method]hero.fly`, for a `.wit` file can write that name. The functions of a class that the app does not know may be missing in a module that asks for anything: nobody can have such an object. Ask for what gives it.
 - **The answer is about the name.** The same name with other types is an error at the start, as always.
 - **It stays the same for as long as the plugin runs.** `Instance.Link` changes no answer: it refuses a module with a question, unless the other module exports a function `HAS-gift` of its own.
@@ -68,7 +68,7 @@ __attribute__((export_name("app_event"))) void app_event(int what) { if (what ==
 
 ## What the app says of itself
 
-`Module.Parts` is a text such as `0.1.0 lower pause stacks-1 app files http`: the version of the package and a word for each part. Send it with the request for a plugin, and your server knows in 2030 what an app of today can run:
+`Module.Parts` is a text such as `0.1.0 lower pause stacks-1 join app files http`: the version of the package and a word for each part. Send it with the request for a plugin, and your server knows in 2030 what an app of today can run:
 
 ```csharp
 behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // in Awake, for the source Url
@@ -77,7 +77,8 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 - A word never changes its meaning. Pass over a word that you do not know.
 - `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them. `atomics`, `stack-switching`, `compact-imports` and `wide-arithmetic` are proposals that a build can take in.
 - `sockets` is there when the app has [the tick of that name](sockets.md), which *Tiny* leaves out. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
-- `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
+- `join` is there when a plugin can [make WebAssembly while it runs](#webassembly-that-a-plugin-makes). Only a plugin that is of no use without it needs the word in its plan: any other asks the app.
+- `lower.mjs -for "0.1.0 lower pause stacks-1 join app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
 - [The kit for a live game](live-game.md#apps-of-different-ages) needs no server that thinks: the plan says which of these words a plugin wants, and the app compares. `Imports.CanImport("game", "gift", "i:")` tells whether the game gives a function.
 
 ## The functions
@@ -125,6 +126,32 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 **`stacks-1`**: tasks of a plugin that go on by turns. [Six functions](stacks.md).
 
 **`lower`**: what a translated module needs. Only `tools/lower` writes calls of it.
+
+## WebAssembly that a plugin makes
+
+**`wasm`, of the class `Joiner`,** in an app with the part *Joining*, which *Full* and *Tiny* have. A plugin writes the bytes of a module into its memory and joins it to itself: so a language that comes as a plugin translates its programs on the phone, and they run without its interpreter. [A language of 300 lines](../samples/joins/tiny.c) does it.
+
+| Function | Types | Gives |
+|---|---|---|
+| `join(at, length)` | `ii:i` | a number for the new module, above 0. It was checked as any other, and its start function has run. **Below 0 it was refused, and nothing changed:** -45 when it is no module that this app can run, or an import is missing, -48 when the limit of memory has no room for it now |
+| `leave(number)` | `i:i` | lets go of a module, and gives for how many that were let go a function still runs or waits: 0 when all are gone. With 0 as the number it only looks again. A number that is none ends the plugin |
+| `error(at, room)` | `ii:i` | the length of the text that says why the last one was refused. So much of it as has room is written there, as UTF-8 |
+
+```c
+__attribute__((import_module("wasm"), import_name("HAS-join"))) int has_join(void);
+__attribute__((import_module("wasm"), import_name("join"))) int join(const void *at, int length);
+if (has_join() && (id = join(code, length)) > 0) fast(); else walk();
+```
+
+- **What the new module can use:** from `env` each export of the plugin under its name, a function, a variable, a memory or a table, and always `memory` and `table`, which are the first ones of the plugin. And all that the plugin itself could import, such as functions of the game, under the same names. Without C# of its own a game gives that too: the component does it.
+- **How the plugin calls it:** through the table. The new module puts its functions there with a segment of elements, at places that the plugin chose when it wrote the bytes. Or its start function makes the table larger, and writes into the memory where the function stands. A plugin in C or Rust has such places when it is linked with `--export-table` and, for a table that grows, `--growable-table`.
+- **As many as the memory allows.** Each counts some four KB and three times its bytes against the same limit as the plugin, and its code when it runs. To read a byte costs 10 steps, and the call of `join` is not divided over frames: make one large program in several modules.
+- **What goes with it:** its functions, and a memory, tables and variables that are its own. A call of a function that is gone is an error, or reaches a function of the same type that was joined later: fill its places in the table with the next one, or clear them.
+- **A function that runs or waits keeps its module** until it has ended. So a module can let go of itself.
+- **When a joined module joins one,** that one belongs to the plugin as well, and stays when the first one goes.
+- **An error in its start function,** or too few steps, ends the call of the plugin, as any other error does.
+- **The state of a plugin cannot be saved** while others are joined to it. A start that joins something is never a saved one.
+- **In an app without it** `HAS-join` gives 0 and the plugin starts. In one that has the class `Services`, such as each with the component, `join` then gives -52. The component has a switch, *Joins*, for a game that does not want it.
 
 Everything else is made of these by modules that a server can replace: WASI 0.1 by [plugins/wasi](../plugins/wasi/README.md), 0.2, 0.3 and `wasi:http` by [plugins/components](../plugins/components/README.md), files by [plugins/files](../plugins/files/README.md).
 

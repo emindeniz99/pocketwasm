@@ -36,7 +36,7 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 7.5 | 2.7 | [tools/to-csharp](../tools/to-csharp/README.md) |
 | Pausing | 39.0 | 38.8 | 2% of time |
 | Stacks for a plugin | 9.6 | 10.6 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
-| Joining | 4.2 | 6.3 |  |
+| Joining | 4.2 | 6.3 | a plugin makes WebAssembly while it runs, such as a language that translates its programs on the phone: [docs/doors.md](doors.md#webassembly-that-a-plugin-makes) |
 | The calls of a trap | 4.6 | 5.4 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
 | The switch of the main loop once more, for phones | 0.6 | 1.1 | 5 to 11% less time there, and in no other build ([measured](research/2026-12-27-a-second-switch-from-csharp.md)) |
 | Services: time, random bytes, streams and files for programs | 42.3 | 39.6 | with the files |
