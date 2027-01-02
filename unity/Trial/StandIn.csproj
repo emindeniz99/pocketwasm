@@ -7,9 +7,9 @@
     <StartupObject>StandIn</StartupObject>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_TRIAL;TRIAL</DefineConstants>
-    <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
+    <NoWarn>$(NoWarn);0649;0067;0414;0618;SYSLIB0057</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="StandIn.cs;Trial.cs;Later.cs;../Check/UnityStub.cs;../../src/PocketWasm/*.cs;../Components/*.cs;../../test/Later/*.cs;../../tools/scripts/csharp/Script.cs;../../tools/scripts/csharp/JzScript.cs;../../tools/scripts/csharp/Utf8.cs" Exclude="../Components/Tooltip.cs" />
+    <Compile Include="StandIn.cs;Trial.cs;Later.cs;Faults.cs;../Check/UnityStub.cs;../../src/PocketWasm/*.cs;../Components/*.cs;../../test/Later/*.cs;../../tools/scripts/csharp/Script.cs;../../tools/scripts/csharp/JzScript.cs;../../tools/scripts/csharp/Utf8.cs" Exclude="../Components/Tooltip.cs" />
   </ItemGroup>
 </Project>

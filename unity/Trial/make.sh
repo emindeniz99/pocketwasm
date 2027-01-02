@@ -14,8 +14,8 @@ commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unk
 
 if [ -n "${TINY:-}" ]; then
   package="$to/Packages/com.emindeniz99.pocketwasm"; "$project/unity/stage.sh" "$package" > /dev/null; server="$(FILL=1 "$test/Later/run.sh" | tail -1)"
-  python3 "$here/files.py" later "$server" "$commit" "$to"
-  mkdir "$to/Assets/Trial/Game"; cp "$test"/Later/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"; cp "$here"/{Trial,Later}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
+  "$here/certificate.sh" "$work"; python3 "$here/files.py" later "$server" "$work" "$commit" "$to"
+  mkdir "$to/Assets/Trial/Game"; cp "$test"/Later/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"; cp "$here"/{Trial,Later,Faults}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
   echo "WASM_TRIAL;$(python3 "$project/unity/parts.py" tiny)" > "$to/Assets/Trial/defines.txt"; python3 "$here/sources.py" only "$to/Assets/Trial"
   echo '{"dependencies": {"com.unity.modules.androidjni": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"}}' > "$to/Packages/manifest.json"
   echo "$to: $(du -m "$to/Assets/StreamingAssets/trial.pack" | cut -f1) MB of files, engine $commit, with Tiny"; exit
@@ -33,6 +33,7 @@ dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary >
 for one in "${all[@]}"; do wait "$one"; done
 modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"; wasm-tools parse "$here/late.wat" -o "$work/late.wasm"
 for one in quickjs lua; do "$project/plugins/guests/build.sh" $one "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
+"$here/certificate.sh" "$work"
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
 # The package, with the modules of the official tests as C#, which a game would get from tools/to-csharp. One line in the constructor of Module looks for them, as in tools/to-csharp/test/run.sh.
@@ -52,7 +53,7 @@ wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/Component
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests Sockets:SocketTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"
-cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
+cp "$here"/{Trial,Parts,Network,Events,Engines,Faults}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.

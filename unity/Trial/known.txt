@@ -1,0 +1,146 @@
+# Faults of Unity, Android and iOS: what we found while the app of this folder ran, and cannot repair. The part "known-faults" of the trial looks for each on the machine where it runs, and is wrong in both directions: when one is gone where this file has it, and when one is there where this file has none. Both are news.
+#
+# NAME | PLACE, PLACE from VERSION to VERSION, ...     where it has to be there. Everywhere else it has to be gone.
+# Places: Android, iOS, Linux (a player of Unity), il2cpp (check.sh: Unity's il2cpp and class library with StandIn.cs in the place of the engine), .NET (test.sh, the same without Unity).
+# Versions: both ends belong to it, and "to 6000.4" has each 6000.4 in it. A number below 1000 is a version of the system: "iOS to 27" ends with iOS 27.
+# NAME | by hand: ...     nothing small can look. Look yourself when you are at it.
+# The indented lines are for people: what it is, where it was seen, and what we do about it.
+#
+# A new fault: 1. a small check in Faults.cs, without anything of PocketWasm. 2. Its line here, with what was measured and not what one expects. 3. What we do about it, with the file. 4. test.sh, and a run on a device.
+# It is gone: 1. Is it gone in each version of that line? End it here with "to". 2. Keep what we do about it for as long as we support a version that has it. 3. The change goes into CHANGELOG.md when a game can take something out.
+
+# ---- C# and its class library
+
+zeros | Android from 7000.0, iOS from 7000.0
+  new string('\0', n) holds old memory in place of zeros. Seen with 7000.0.0b2 on a Moto and an iPad; 6000.7.1f1 on the Moto was right.
+  Nothing in the package writes that. What it uses is clean: docs/research/2027-01-02-the-beta-of-unity-7.md
+
+catch-filter | Android to 2022.3, iOS to 2022.3
+  What a catch throws on with "throw;" arrives at the filter of the catch behind it. Seen with 2022.3.62f3 on both; 6000.3.27f2 was right. 2021.3 was not looked at.
+  Such a filter leaves the type out itself, and tools/checks.py looks for it: docs/research/2026-12-27-unity-2022.md
+
+checked-number | il2cpp, Android, iOS
+  checked((int)n) says nothing when n is too small. Seen in il2cpp of 6000.0.
+  We write n == (int)n, and tools/checks.py looks for the other: docs/research/2026-12-28-the-open-door.md
+
+byte-choice | il2cpp, Android, iOS
+  isHigh ? one << 8 : one, with a byte, is cut to a byte. Seen in il2cpp of 6000.0.
+  We calculate in an int first: docs/research/2026-12-27-a-module-may-not-end-the-page.md
+
+half-letter | il2cpp, Android, iOS
+  A text in quotes with half a letter, "\ud83d", is another text. Seen in il2cpp of 6000.0.
+  Only a test of ours had one: test/Wasi/Program.cs
+
+round | il2cpp, Android, iOS
+  Math.Round gives 1 for the number just below 0.5, and loses the sign of -0. Seen in il2cpp of 6000.0.
+  Numerics.Nearest calculates it by itself.
+
+minus-zero | il2cpp, Android, iOS
+  -0 loses its sign when it is written as a text or read from one. Seen in il2cpp of 6000.0.
+  tools/scripts/csharp/ScriptcScript.cs puts it back.
+
+truncate-nan | il2cpp, Android, iOS
+  Math.Truncate gives a signalling NaN back as it is, for that is what modf of the system does. Seen with 6000.3.27f2 on a Moto and an iPad, and in il2cpp of 6000.0 on Linux.
+  Numerics.Truncate makes it a quiet one: docs/research/2026-12-26-phones.md
+
+# ---- sockets
+
+send-waits | il2cpp, Android, iOS
+  Socket.Send with an array goes on until all has gone, also when the socket must not wait. Seen in the class library of 6000.0.
+  Sockets.cs sends a list with one piece, which does not: docs/research/2027-01-02-a-connection-that-stays-open.md
+
+poll-eats-error | il2cpp, Android, iOS
+  After Poll a connection that failed looks fine. Seen in the class library of 6000.0.
+  Sockets.cs looks with Receive and Peek before and after.
+
+error-number | il2cpp, Android, iOS
+  The option Error gives the number of the system, 111, and not that of SocketError. Seen in the class library of 6000.0.
+  Sockets.cs does not ask for it, but on Windows.
+
+no-address | il2cpp, Android, iOS
+  A connection that was not there at once does not know its own address. Seen in the class library of 6000.0.
+  Sockets.cs gives each socket a place before it connects.
+
+keep-alive | il2cpp, Android, iOS
+  The times of keep-alive cannot be set. Seen in the class library of 6000.0.
+  The plugin may set them, and the system keeps its own: docs/sockets.md
+
+localhost | Android
+  The name localhost gives the address of the network card, for the phone itself has that name. Seen with 6000.3.31f1 and 6000.7.1f1 on a Moto with Android 14.
+  Sockets.cs answers 127.0.0.1. test/Sockets/phone.c does the same as the phone.
+
+reset-is-shutdown | iOS
+  A send after a reset says "shut down". Seen with iPadOS 27.2.1.
+  Sockets.cs says a reset, and test/Sockets/phone.c does the same as the iPad.
+
+packet-9-kb | iOS
+  A socket for UDP sends at most 9216 bytes before one asks for more room. Seen with iPadOS 27.2.1.
+  Sockets.cs asks for 64 KB, and test/Sockets/phone.c does the same as the iPad.
+
+packet-lost | iOS
+  With that room, a packet above 65507 bytes is taken and lost, without an error. Seen with iPadOS 27.2.1.
+  Sockets.cs refuses it, and test/Sockets/phone.c does the same as the iPad.
+
+# ---- UnityWebRequest
+
+head-waits | Android, iOS
+  The status and the headers come only with the first byte of the body. Seen with 6000.3.31f1 and 6000.7.1f1 on both.
+  docs/components.md tells servers to write a line at once. That sentence can go when this is gone.
+
+pieces-held | iOS to 6000.4
+  Small pieces of an answer without a type, or with text/plain, are held back to its end. Seen with 6000.3.31f1 on an iPad, and 6000.7.1f1 was right. It is Apple's code, which Unity uses up to 6000.4.
+  docs/components.md tells servers to say what they send.
+
+cut-is-whole | iOS to 6000.4
+  An answer in chunks that breaks off looks like a whole one. Seen with 6000.3.31f1 on an iPad.
+  Nothing yet: docs/research/2027-01-02-what-the-phones-found.md
+
+answer-letters | iOS to 6000.4
+  A letter outside of ASCII in a header of an answer ends the request. Seen with 6000.3.27f2 on an iPad. With 6000.7 it was not looked at.
+  UnityHttp leaves such a header out where the request goes on.
+
+header-letters | Android, iOS
+  A letter such as "ü" in a header of a request: an iPad refuses it, and Android sends two bytes for one. Seen with 6000.3.27f2.
+  WasiHttp refuses it everywhere.
+
+header-parenthesis | Android, iOS, il2cpp, .NET
+  Unity does not take a header with a parenthesis that does not close, which the standard allows. Seen with 6000.3.27f2 on both. StandIn.cs does it too.
+  UnityHttp says so in the log, and docs/components.md says it.
+
+header-empty | Android, il2cpp, .NET
+  A header without a value does not go out. Seen with 6000.3.27f2 on a Moto; an iPad sent it. StandIn.cs refuses it.
+  UnityHttp leaves it out everywhere, so both are the same.
+
+pair-waits | Android from 6000.3, iOS from 6000.5
+  Of two requests in one frame to one https server with HTTP/1.1 the second waits for the first. Seen with 6000.3.31f1 and 6000.7.1f1 on a Moto, and with 6000.7.1f1 on an iPad. Right in 2021.3.45f2 and 2022.3.62f3 on both. 6000.0 was not looked at.
+  docs/components.md has the line with httpForcedVersion: docs/research/2027-01-02-two-requests-in-one-frame.md
+
+beside-open | Android from 6000.0, iOS from 6000.5
+  While an answer stays open, two requests to the same server go one after the other, also without TLS. Seen with 6000.3.31f1 and 6000.7.1f1 on a Moto, and with 6000.7.1f1 on an iPad. 6000.0 was not looked at.
+  The same line of docs/components.md.
+
+# ---- by hand
+
+no-scene | by hand: iOS from 27, projects of Unity 2021.3 and 2022.3
+  The Xcode project has no scene, and an app that is made with the SDK of iOS 27 ends at its start. 6000.3 writes one.
+  unity/README.md says how to add it.
+
+crash-hangs | by hand: Android
+  Utils.ForceCrash(Abort) does not end the app: Unity's own handler of the signal hangs. Seen with 6000.3.27f2. Who looks takes the lines for Android out of Files() in Parts.cs.
+  The trial calls killProcess of Android.
+
+text-crash | by hand: Android, development builds
+  The app dies while OnGUI draws, in FontAsset_CreateFontAssetOSFallbackList, at the second start. Seen with 6000.3.27f2: docs/research/2026-12-26-repairs-on-a-phone.md
+  Nothing. A release build does not do it.
+
+lock-of-a-file | by hand: desktop
+  FileShare.None keeps out the own process only, but on Windows. Looking takes two programs at the same time.
+  TwoPlaces.cs takes a lock of the system: docs/research/2027-01-02-the-beta-of-unity-7.md says what Unity 7 may change.
+
+flush-is-silent | by hand
+  A Flush(true) that the disk refuses is no error in C#. Looking takes a disk that fails: proof/test/disk.c.
+  proof/README.md says what that costs a player.
+
+no-picture | by hand: from 7000.0
+  A project without a render pipeline draws nothing. Seen with 7000.0.0b2. The pictures of the events are empty then, and the trial does not look at them.
+  Nothing.

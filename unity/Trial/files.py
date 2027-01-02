@@ -1,4 +1,4 @@
-# files.py WORK CACHE MODULES PROJECT COMMIT TO, or files.py later SERVER COMMIT TO, for make.sh: all files that the tests of the app read, in one: a line "LENGTH NAME" and the bytes, for each. Also what the events begin with.
+# files.py WORK CACHE MODULES PROJECT COMMIT TO, or files.py later SERVER WORK COMMIT TO, for make.sh, or files.py faults WORK COMMIT TO, for test.sh: only what the part known-faults reads: all files that the tests of the app read, in one: a line "LENGTH NAME" and the bytes, for each. Also what the events begin with.
 import json, os, re, subprocess, sys
 
 *_, commit, to = sys.argv[1:]
@@ -25,10 +25,18 @@ def folder(path, name):
             add(name + "/" + os.path.relpath(at + "/" + f, path), read(at + "/" + f))
 
 
-if sys.argv[1] == "later":
-    folder(sys.argv[2], "later")
+def faults(work):
+    add("faults/known.txt", read(os.environ.get("KNOWN") or os.path.dirname(os.path.abspath(__file__)) + "/known.txt"))
+    for one in ("aes.pfx", "3des.pfx"):
+        add("faults/" + one, read(work + "/" + one))
+
+
+if sys.argv[1] in ("later", "faults"):
+    if sys.argv[1] == "later":
+        folder(sys.argv[2], "later")
+    faults(sys.argv[-3])
     add("about.txt", "engine " + commit + ", with Tiny")
-    add("only.txt", "")
+    add("only.txt", "known-faults" if sys.argv[1] == "faults" else os.environ.get("ONLY", ""))
     sys.exit()
 work, cache, modules, project = sys.argv[1:5]
 
@@ -133,6 +141,7 @@ for one in ("games.lua", "games.py"):
     add("engines/" + one, read(engines + one))
 add("starts/quickjs-alone.wasm", read(modules + "/quickjs-alone.wasm"))
 add("starts/hunt.wasm", read(to + "/Assets/Resources/trial/hunt.wasm"))
+faults(work)
 add("about.txt", "engine " + commit)
 add("only.txt", os.environ.get("ONLY", ""))
 

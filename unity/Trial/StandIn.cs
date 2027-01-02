@@ -16,6 +16,17 @@ static class StandIn
     {
         UnityEngine.SystemInfo.deviceModel = RuntimeInformation.ProcessArchitecture.ToString();
         UnityEngine.SystemInfo.operatingSystem = "Linux";
+        // For test.sh: a phone that is none.
+        string unity = Environment.GetEnvironmentVariable("STANDIN_UNITY");
+        if (unity != null)
+        {
+            UnityEngine.Application.unityVersion = unity;
+            string system = Environment.GetEnvironmentVariable("STANDIN_SYSTEM");
+            UnityEngine.SystemInfo.operatingSystem = system;
+            UnityEngine.Application.platform = system.StartsWith("Android", StringComparison.Ordinal)
+                ? UnityEngine.RuntimePlatform.Android
+                : UnityEngine.RuntimePlatform.IPhonePlayer;
+        }
         UnityEngine.Resources.Project = a[0];
         typeof(WasmTrial.Trial).GetMethod("Begin", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         string state = Path.Combine(UnityEngine.Application.persistentDataPath, "trial/state.txt");
@@ -241,10 +252,7 @@ namespace UnityEngine
         {
             get { return "stand-in"; }
         }
-        public static string unityVersion
-        {
-            get { return "stand-in"; }
-        }
+        public static string unityVersion = "stand-in";
         public static string streamingAssetsPath
         {
             get { return Path.Combine(Resources.Project, "Assets/StreamingAssets"); }
@@ -577,6 +585,19 @@ namespace UnityEngine.Networking
         }
     }
 
+    public class CertificateHandler
+    {
+        protected virtual bool ValidateCertificate(byte[] data)
+        {
+            return false;
+        }
+
+        internal bool Takes(byte[] data)
+        {
+            return ValidateCertificate(data);
+        }
+    }
+
     public class UnityWebRequest : IDisposable
     {
         public enum Result
@@ -609,6 +630,7 @@ namespace UnityEngine.Networking
 
         public DownloadHandler downloadHandler;
         public UploadHandlerRaw uploadHandler;
+        public CertificateHandler certificateHandler;
         public int timeout,
             redirectLimit;
         public Result result { get; private set; }
@@ -675,7 +697,7 @@ namespace UnityEngine.Networking
                 try
                 {
                     using (client = new TcpClient(uri.Host, uri.Port))
-                    using (NetworkStream s = client.GetStream())
+                    using (Stream s = Open(client))
                     {
                         s.Write(head, 0, head.Length);
                         s.Write(body, 0, body.Length);
@@ -695,7 +717,19 @@ namespace UnityEngine.Networking
             return Operation = new UnityWebRequestAsyncOperation();
         }
 
-        static string Line(NetworkStream s)
+        // With TLS on .NET only: il2cpp has the C# of it, and the other half lies in Unity's player.
+        Stream Open(TcpClient to)
+        {
+            if (uri.Scheme != "https")
+                return to.GetStream();
+            var r = new System.Net.Security.SslStream(to.GetStream(), false, (sender, one, chain, errors) =>
+                certificateHandler.Takes(one.GetRawCertData())
+            );
+            r.AuthenticateAsClient(uri.Host);
+            return r;
+        }
+
+        static string Line(Stream s)
         {
             var r = new StringBuilder();
             for (int b; (b = s.ReadByte()) != '\n'; )
@@ -706,7 +740,7 @@ namespace UnityEngine.Networking
             return r.ToString();
         }
 
-        void Read(NetworkStream s)
+        void Read(Stream s)
         {
             int code = int.Parse(Line(s).Split(' ')[1]);
             for (string line; (line = Line(s)).Length > 0; )
@@ -719,7 +753,7 @@ namespace UnityEngine.Networking
                 Read(s, int.Parse(answered["Content-Length"]));
         }
 
-        void Read(NetworkStream s, int length)
+        void Read(Stream s, int length)
         {
             var part = new byte[65536];
             for (int n; length > 0; length -= n)

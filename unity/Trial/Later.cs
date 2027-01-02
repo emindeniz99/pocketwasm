@@ -14,6 +14,7 @@ namespace WasmTrial
             return new[]
             {
                 new Part { Name = "later", Do = Later },
+                new Part { Name = "known-faults", Do = KnownFaults },
             };
         }
 
