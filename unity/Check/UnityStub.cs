@@ -1821,6 +1821,9 @@ namespace UnityEngine.Networking
         public static int LastTimeout;
         public static bool IsDown; // no server answers
         public static bool IsSilent; // the connection stands, and nothing comes
+        public static Queue<byte[]> Live; // an answer that stays open: what comes in the next frame. Without it, it ends, and with IsDown it breaks off
+        Queue<byte[]> live;
+        bool hasHead;
         public static readonly List<string> Sent = new List<string>(); // what was sent with POST
         public UploadHandlerRaw uploadHandler { get; set; }
         byte[] rest;
@@ -1853,6 +1856,7 @@ namespace UnityEngine.Networking
             get
             {
                 return Code != 0 ? Code
+                    : hasHead ? 200
                     : outside != null ? (outside.IsCompletedSuccessfully ? outside.Result.status : 0)
                     : result == Result.Success ? 200
                     : result == Result.ProtocolError ? 404
@@ -1884,6 +1888,20 @@ namespace UnityEngine.Networking
             }
             if (IsSilent)
                 return false;
+            if (live != null)
+            {
+                hasHead = true;
+                bool isFull = false;
+                while (live.Count > 0 && !isFull)
+                {
+                    byte[] part = live.Dequeue();
+                    isFull = !downloadHandler.Take(part, 0, part.Length);
+                }
+                if (Live == live && !IsDown && !isFull)
+                    return false;
+                result = IsDown || isFull ? Result.ConnectionError : Result.Success;
+                return true;
+            }
             if (result == Result.ProtocolError || result == Result.ConnectionError)
                 return true;
             if (rest == null)
@@ -1941,6 +1959,7 @@ namespace UnityEngine.Networking
             if (url.StartsWith("http://", StringComparison.Ordinal))
                 throw new InvalidOperationException("Insecure connection not allowed");
             Asked++;
+            live = Live;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
             LastHeaders = string.Join(", ", headers);

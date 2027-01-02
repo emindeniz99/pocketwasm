@@ -28,6 +28,9 @@ namespace PocketWasm
             return r;
         }
 
+        // For the answers that a program takes as they come: a look at each of them, in each frame.
+        Action looks;
+
         // Those of this frame, where a long one counts as one for each 200 letters, and how many had no room.
         int lines,
             more;
@@ -49,6 +52,7 @@ namespace PocketWasm
 
         void Update()
         {
+            looks?.Invoke();
             Http?.Update();
             if (more > 0)
                 Debug.LogWarning("and " + more + " more that a plugin may not send, in one frame");
@@ -68,7 +72,8 @@ namespace PocketWasm
             {
                 ask = new UnityWebRequest(q.Url, q.Method);
                 ask.downloadHandler = got;
-                ask.timeout = Math.Max(1, (int)Math.Ceiling(q.Seconds));
+                // Unity counts the whole answer. One in pieces may take longer, and WasiHttp ends it when nothing comes.
+                ask.timeout = q.Part != null ? 0 : Math.Max(1, (int)Math.Ceiling(q.Seconds));
                 // The program sees that it has to go elsewhere, and asks again. Then the rules look at the new server.
                 ask.redirectLimit = 0;
                 if (q.Body != null)
@@ -98,10 +103,31 @@ namespace PocketWasm
                 return;
             }
             q.Stop = ask.Abort;
+            int seen = 0;
+            Action look = null;
+            if (q.Part != null)
+                looks += look = () =>
+                {
+                    if (got.IsFull)
+                        return;
+                    // Unity reads the head on another thread, so its last lines may come after the status. A frame later, or with the body, all are there.
+                    if (seen < 2 && ask.responseCode > 0 && (++seen == 2 || !got.IsEmpty))
+                    {
+                        seen = 2;
+                        // The cookies of the answer came with its head.
+                        Forget(q);
+                        q.Part(Head(ask));
+                    }
+                    if (seen == 2 && !got.IsEmpty)
+                        q.Part(new WasiResponse { Body = got.Take() });
+                };
             sent.completed += done =>
             {
                 q.Stop = null;
                 Forget(q);
+                look?.Invoke();
+                looks -= look;
+                // With the head once more, which nobody reads then.
                 WasiResponse a = Came(ask, got);
                 ask.Dispose();
                 answer(a);
@@ -119,7 +145,14 @@ namespace PocketWasm
             if (got.IsFull)
                 return new WasiResponse { Error = HttpError.AnswerTooLong };
             if (code <= 0 || !answered && !elsewhere)
-                return new WasiResponse { Error = HttpError.Unavailable };
+                return new WasiResponse { Error = code > 0 ? HttpError.Terminated : HttpError.Unavailable };
+            WasiResponse r = Head(ask);
+            r.Body = got.data;
+            return r;
+        }
+
+        static WasiResponse Head(UnityWebRequest ask)
+        {
             var headers = new List<string>();
             foreach (KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>())
             {
@@ -129,12 +162,7 @@ namespace PocketWasm
                 headers.Add(one.Key);
                 headers.Add(one.Value);
             }
-            return new WasiResponse
-            {
-                Status = code,
-                Headers = headers.ToArray(),
-                Body = got.data,
-            };
+            return new WasiResponse { Status = (int)ask.responseCode, Headers = headers.ToArray() };
         }
 
         // In a browser this does nothing, for there the cookies are the browser's.
