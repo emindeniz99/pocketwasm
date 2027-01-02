@@ -72,17 +72,24 @@ namespace WasmTrial
         IEnumerator KnownFaults()
         {
             bool isStandIn = Application.unityVersion == "stand-in";
-            string place =
-                isStandIn ?
+            string place = isStandIn
+                ?
 #if ENABLE_IL2CPP
                     "il2cpp"
 #else
-                    ".NET"
+                System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+                    System.Runtime.InteropServices.OSPlatform.OSX
+                )
+                    ? "macOS"
+                    : ".NET"
 #endif
-                : Application.platform == RuntimePlatform.IPhonePlayer ? "iOS"
-                : Application.platform == RuntimePlatform.Android ? "Android"
-                : Application.platform == RuntimePlatform.LinuxPlayer ? "Linux"
-                : Application.platform.ToString();
+                : Application.platform == RuntimePlatform.IPhonePlayer
+                    ? "iOS"
+                    : Application.platform == RuntimePlatform.Android
+                        ? "Android"
+                        : Application.platform == RuntimePlatform.LinuxPlayer
+                            ? "Linux"
+                            : Application.platform.ToString();
             var known = new Dictionary<string, string>();
             var byHand = new List<string>();
             foreach (string line in File.ReadAllLines(In("faults/known.txt")))
