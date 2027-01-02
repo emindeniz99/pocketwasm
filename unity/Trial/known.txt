@@ -93,7 +93,7 @@ pieces-held | iOS to 6000.4
 
 cut-is-whole | iOS to 6000.4
   An answer in chunks that breaks off looks like a whole one. Seen with 6000.3.31f1 on an iPad.
-  Nothing yet: docs/research/2027-01-02-what-the-phones-found.md
+  docs/components.md tells people to let the server say the length, or to look for an end: docs/research/2027-01-02-what-the-phones-found.md
 
 answer-letters | iOS to 6000.4
   A letter outside of ASCII in a header of an answer ends the request. Seen with 6000.3.27f2 on an iPad. With 6000.7 it was not looked at.

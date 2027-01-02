@@ -82,11 +82,14 @@ namespace PocketWasm
         }
 
         /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs. Equal states are equal bytes from the 21st on; the 16 before them, which know the module, are others in each run of the program. They hold its key, one for the whole run: whoever gives a state to strangers gives the key away, and with it they can make another module that <see cref="Restore"/> takes for this one.</summary>
-        /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too.</exception>
+        /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too. Or it joined others to itself that are still there.</exception>
         public byte[] Save()
         {
             Store.Idle();
             Here("saved");
+#if !WASM_NO_JOIN
+            Whole();
+#endif
             // Twice: how long the state is, and then into an array of that length. One that grows took up to five times the room.
             var w = new Writer();
             long tie = Tie(Module.Bytes, NameHash.Key);
@@ -175,6 +178,9 @@ namespace PocketWasm
         {
             Store.Idle();
             Here("restored");
+#if !WASM_NO_JOIN
+            Whole();
+#endif
             // The last call may have left no fuel, such as an endless one, after which a game brings back a state.
             Store.Refuel();
             int[][] had = Elements;

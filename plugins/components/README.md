@@ -26,7 +26,7 @@ All five lie in [made](made), with the converter. `./build.sh wasi2 wasi2.wasm` 
 ## How it differs from an operating system
 
 - What a program can reach is on [the page of the plugin for preview 1](../wasi/README.md#what-a-program-can-reach). There are no links: `symlink-at` and `link-at` answer `unsupported`.
-- Streams of 0.2 are always ready, because nothing in `Services` waits. A pollable of a clock sleeps through `Services.Sleep`.
+- Streams of 0.2 are always ready, because nothing in `Services` waits. A pollable of a clock sleeps, in a call of `Begin`.
 - Each stream of 0.3 has a thread of the Component Model in the plugin, with a stack and a buffer in one page of 64 KB. The page is used again when the stream ends.
 - A program's write to a stream of 0.3 ends when `Services` has the bytes, so the message of a panic arrives.
 - Input is read when the program asks for it, up to 62 KB at a time.

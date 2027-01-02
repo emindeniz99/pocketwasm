@@ -164,8 +164,9 @@ namespace PocketWasm.Editor
                 Name = "Joining",
                 Symbol = "WASM_NO_JOIN",
                 Text =
-                    "the class Joiner, with which a module can write code for itself while it runs. The game decides who may",
-                Without = "C# that uses it does not compile",
+                    "a module can write code for itself while it runs, so a language that comes later can translate its programs on the phone. Joins of the component switches it off for one",
+                Without = "a module hears that it is not supported, and C# that uses the class Joiner does not compile",
+                InTiny = true,
             },
             new Part
             {
@@ -186,17 +187,6 @@ namespace PocketWasm.Editor
                     "one folder for a program, and the files in it for the game too: Folder, ReadFile and WriteFile of Services. It needs Files/files.wasm of the package, in the game or from your server",
                 Without =
                     "a program that opens or makes a file gets \"No such file or directory\", and C# that uses Folder does not compile. No download brings files later",
-            },
-            // Against the rule above it is not in Tiny, though nobody misses it before the release: most of it is .NET's own code, more than half of what all of Tiny adds.
-            new Part
-            {
-                Name = "Sockets",
-                Symbol = "WASM_NO_SOCKETS",
-                Needs = "WASM_NO_SERVICES",
-                Text =
-                    "connections of a plugin's own over TCP and UDP, and the names of servers: for a protocol that is not HTTP, or messages that come by themselves. The field Servers of the component says to whom. Never in WebGL, for a browser has none",
-                Without =
-                    "a plugin that opens a connection hears that there are none, for good: no download brings them later",
             },
             new Part
             {
@@ -266,6 +256,18 @@ namespace PocketWasm.Editor
                     "atomic instructions and shared memories, so that a module that was built for threads runs on one. No thread starts by itself. "
                     + "A module that tools/lower translated does not need it. Not in Full, because it is no part of WebAssembly 3.0",
                 Without = "Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS",
+            },
+            // Against the rule above, for nobody misses it before the release: most of it is .NET's own code, more than half of what all of Tiny adds.
+            new Part
+            {
+                Name = "Sockets",
+                Symbol = "WASM_SOCKETS",
+                Needs = "WASM_NO_SERVICES",
+                IsExtra = true,
+                Text =
+                    "connections of a plugin's own over TCP and UDP, and the names of servers: for a protocol that is not HTTP, or messages that come by themselves. The field Servers of the component says to whom. Never in WebGL, for a browser has none. Not in Full, because it is no part of WebAssembly",
+                Without =
+                    "a plugin that opens a connection hears that there are none, for good: no download brings them later",
             },
             new Part
             {

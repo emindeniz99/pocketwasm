@@ -328,7 +328,11 @@ static class Tests
             Publish("shop --megabytes 0"),
             "shop 2: 1 percent, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
         );
-        Is("no more than it says", File.ReadAllText(Path.Combine(folder, "live.json")).Split("megabytes").Length, 2);
+        Is(
+            "no more than it says",
+            File.ReadAllText(Path.Combine(folder, "live.json")).Split("MemoryMegabytes").Length,
+            2
+        );
         foreach (
             string no in new[]
             {
@@ -337,13 +341,125 @@ static class Tests
                 "--megabytes=-1",
                 "--million-steps=-1",
                 "--million-steps many",
-                "--megabytes no-limit",
+                "--folder-megabytes half",
+                "--depth 0.5",
+                "--requests-in-minute some",
                 "--million-steps-for-long-work=-1",
                 "--download-megabytes=-1",
                 "--timeout-seconds 1.5",
             }
         )
             Is(no, Publish("shop " + no).Contains(" is a "), true);
+        // Each number that an app has: what the team says arrives, and no limit is none. 0 takes it out again.
+        const int none = int.MaxValue;
+        foreach (
+            var (option, what, said, usual, unlimited) in new (
+                string,
+                Func<WasmBehaviour, object>,
+                string,
+                object,
+                object
+            )[]
+            {
+                ("megabytes", x => x.MemoryMegabytes, "9 MB", 4, none),
+                ("million-steps", x => x.MillionSteps, "9 million steps", 5, -1),
+                (
+                    "million-steps-for-long-work",
+                    x => x.MillionStepsForLongWork,
+                    "9 million steps for long work",
+                    500,
+                    -1
+                ),
+                ("download-megabytes", x => x.MaxDownloadMegabytes, "9 MB to download", 64, 1e12f),
+                ("timeout-seconds", x => x.TimeoutSeconds, "9 seconds for the download", 300, 0),
+                ("folder-megabytes", x => x.FolderMegabytes, "9 MB of files", 64, none),
+                ("milliseconds-per-frame", x => x.MillisecondsPerFrame, "9 ms of a frame", 2, 1e12f),
+                (
+                    "start-milliseconds-per-frame",
+                    x => x.StartMillisecondsPerFrame,
+                    "9 ms of a frame for the start",
+                    0,
+                    0
+                ),
+                ("depth", x => x.Depth, "9 calls in each other", 8192, none),
+                ("registers", x => x.Registers, "9 registers", 131072, none),
+                ("lines-per-frame", x => x.LinesPerFrame, "9 lines in a frame", 100, none),
+                ("requests-at-once", x => x.HttpRules.RequestsAtOnce, "9 requests at once", none, none),
+                ("requests-in-minute", x => x.HttpRules.RequestsInMinute, "9 requests in a minute", none, none),
+                ("request-seconds", x => x.HttpRules.Seconds, "9 seconds for a request", 30, (double)1e12f),
+                ("bytes-sent", x => x.HttpRules.BytesSent, "9 bytes in a request", none, none),
+                ("bytes-received", x => x.HttpRules.BytesReceived, "9 bytes in an answer", none, none),
+                ("bytes-held", x => x.HttpRules.BytesHeld, "9 bytes that wait", 32000000, none),
+                ("letters-in-url", x => x.HttpRules.LettersInUrl, "9 letters in an address", 2000, none),
+                ("bytes-of-headers", x => x.HttpRules.BytesOfHeaders, "9 bytes of headers", 8000, none),
+                ("sockets", x => x.Sockets.MaxSockets, "9 sockets", 32, none),
+                ("socket-buffer", x => x.Sockets.MaxBuffer, "9 bytes in the buffer of a socket", 1 << 20, none),
+            }
+        )
+        {
+            Fresh();
+            New(1, "good");
+            string got = "";
+            foreach (string number in new[] { "9", "no-limit", "0" })
+            {
+                string now = Publish("shop --" + option + " " + number);
+                if (number == "9")
+                    Is("publish says --" + option, now, "shop 1: 100 percent, with " + said);
+                // The first start hears of it, and may not live with it: nine bytes are few.
+                Begin();
+                PlayerPrefs.All.Remove("live.failed");
+                Begin(1);
+                got += what(Scene.All.OfType<WasmBehaviour>().Last()) + " ";
+            }
+            Is("the phone has --" + option, got, "9 " + unlimited + " " + usual + " ");
+        }
+        Fresh();
+        New(1, "good", "--percent 100 --folder-megabytes none --milliseconds-per-frame 0.5");
+        Start();
+        WasmBehaviour last = Scene.All.OfType<WasmBehaviour>().Last();
+        Is("no folder at all", last.FolderMegabytes + " " + last.MillisecondsPerFrame, "0 0.5");
+        // A plan of a later day, one that somebody wrote by hand, and one without limits.
+        string plan = File.ReadAllText(Path.Combine(folder, "live.json"));
+        foreach (
+            string limits in new[] { "\"Tomorrow 5\"", "\"FolderMegabytes\"", "\"FolderMegabytes many\"", "\"\"", "" }
+        )
+        {
+            Answer(
+                System.Text.RegularExpressions.Regex.Replace(
+                    plan,
+                    "\"limits\": \\[[^\\]]*\\]",
+                    "\"limits\": [" + limits + "]"
+                )
+            );
+            Start();
+            string price = Start();
+            Is(
+                "a limit that no app knows: " + limits,
+                price + " " + Scene.All.OfType<WasmBehaviour>().Last().FolderMegabytes + Lines(),
+                "100 64" + (limits.Contains("Tomorrow") ? "this app does not know the limit Tomorrow 5" : "")
+            );
+        }
+        // How often the game asks.
+        Fresh();
+        New(1, "good");
+        Is(
+            "how often it asks",
+            Publish("--look-again-seconds 20"),
+            "the game asks again every 20 seconds, shop 1: 100 percent"
+        );
+        Start();
+        Publish("shop --off");
+        Scene.Clock += 15;
+        for (int i = 0; i < 4; i++)
+            Scene.Frame();
+        Is("not before", Now(), "100");
+        Scene.Clock += 6;
+        for (int i = 0; i < 4; i++)
+            Scene.Frame();
+        Is("after 20 seconds", Now(), "10");
+        Is("for all plugins", Publish("shop --look-again-seconds 20").Contains("leave out the name"), true);
+        Is("no number", Publish("--look-again-seconds often").Contains("is a whole number"), true);
+        Is("five minutes again", Publish("--look-again-seconds 0"), "shop 1: OFF");
         // The app says nothing about servers, so a plugin asks any. A list in the plan counts in place of that.
         foreach (
             var (more, hosts, said) in new[]

@@ -57,7 +57,7 @@ if [ -x "$tinygo" ] && command -v go > /dev/null && "$tinygo" build -target=wasi
 if [ -n "$sdk" ] && "$sdk" --target=wasm32-wasip2 -Os -o "$out/c.wasm" "$here/hello.c"; then others="$others c"; else echo "NOT TRIED c: needs the WASI SDK, which test/Languages/run.sh brings" >&2; fi
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 
-build converter WASM_NO_ASYNC "$here/Program.cs" "$here/Values.cs" "$here/Known.cs" "$here/Programs.cs" "$joined" "$converter"
+build converter "WASM_NO_ASYNC WASM_SOCKETS" "$here/Program.cs" "$here/Values.cs" "$here/Known.cs" "$here/Programs.cs" "$joined" "$converter"
 converter() { bash "$out/converter" "$@"; }
 if [ -n "$what" ] && [ "$what" != il2cpp ] && [ "$what" != size ]; then converter files "$out/join.wasm" "$out/wasi2.wasm" "$out/kept" 0 "$@"; exit; fi
 

@@ -361,14 +361,22 @@ namespace PocketWasm
             f.Address = functionCount;
             Functions[functionCount++] = f;
 #if !WASM_NO_JOIN
-            if (joining != null)
-                Note(f);
+            joining?.Functions.Add(f.Address);
 #endif
         }
 
         internal int AddGlobal(long value)
         {
             Room(64, "globals");
+#if !WASM_NO_JOIN
+            int at = Again(joining?.Globals, freeGlobals);
+            if (at >= 0)
+            {
+                Charge(64);
+                Globals[at] = value;
+                return at;
+            }
+#endif
             if (globalCount == Globals.Length)
             {
                 // The one whose length says when, last.
@@ -377,6 +385,9 @@ namespace PocketWasm
 #endif
                 Array.Resize(ref Globals, globalCount * 2);
             }
+#if !WASM_NO_JOIN
+            joining?.Globals.Add(globalCount);
+#endif
             Charge(64);
             Globals[globalCount] = value;
             return globalCount++;
@@ -385,8 +396,20 @@ namespace PocketWasm
         internal int AddTable(Table table)
         {
             Room(64, "tables");
+#if !WASM_NO_JOIN
+            int at = Again(joining?.Tables, freeTables);
+            if (at >= 0)
+            {
+                Charge(64);
+                tables[at] = table;
+                return at;
+            }
+#endif
             if (tableCount == tables.Length)
                 Array.Resize(ref tables, tableCount * 2);
+#if !WASM_NO_JOIN
+            joining?.Tables.Add(tableCount);
+#endif
             Charge(64);
             tables[tableCount] = table;
             return tableCount++;

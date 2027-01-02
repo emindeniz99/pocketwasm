@@ -6,11 +6,12 @@ namespace PocketWasm
 {
     /// <summary>
     /// Lets a module make another one while it runs and add it to itself: a language that comes as a plugin can translate its programs into WebAssembly, and they run without its interpreter.
-    /// <para>It gives three functions of the module "wasm". <c>join(at, length) : id</c> takes the bytes of a module in the memory of the caller, checks it as any other, and starts it; 0 when it is refused.
-    /// The new module may import from "env" what the caller exports, and always "memory" and "table", which are the caller's first ones. Its functions get into the caller's table by its own segments of elements.
-    /// <c>leave(id)</c> lets go of the code when none of its functions runs any more. A call of one that is gone ends in a trap, or calls another one of the same type that was joined later and got its number: clear its places in the table, or fill them with the next one.
+    /// <para>It gives three functions of the module "wasm", and apps answer them for years: docs/doors.md. <c>join(at, length) : id</c> takes the bytes of a module in the memory of the caller, checks it as any other, and starts it.
+    /// Below 0 it is refused and nothing changed: -45 when it is no module that can run here, -48 when <see cref="Limits.Bytes"/> has no room for it. What its start function runs into ends the call, as any other error.
+    /// The new module may import from "env" what the caller exports, and always "memory" and "table", which are the caller's first ones. Its functions get into the caller's table by its own segments of elements. When a joined module joins one, that one belongs to the same caller too.
+    /// <c>leave(id) : waiting</c> lets go of the code, and of a memory, tables and variables of its own, when none of its functions runs any more, and says for how many that is not so yet. With 0 it only looks again. A call of a function that is gone ends in a trap, or calls another one of the same type that was joined later and got its number: clear its places in the table, or fill them with the next one.
     /// <c>error(at, length) : length</c> writes why the last one was refused, as UTF-8 without a zero, and gives the length of the whole text.</para>
-    /// <para>All that a joined module takes counts against the same <see cref="Limits"/> as its caller.</para>
+    /// <para>All that a joined module takes counts against the same <see cref="Limits"/> as its caller. A state of a module that has others with it cannot be saved.</para>
     /// </summary>
     public sealed class Joiner
     {
@@ -25,6 +26,10 @@ namespace PocketWasm
             leaving;
         string error = "";
 
+        // As everywhere at this door, docs/doors.md: errors of WASI, below 0.
+        const int NoModule = -45,
+            NoRoom = -48;
+
         // What the modules of one caller may import.
         Instance lastCaller;
         Imports known;
@@ -34,42 +39,53 @@ namespace PocketWasm
         {
             return imports
                 .Add("wasm", "join", "ii:i", Join)
-                .Add("wasm", "leave", "i:", Leave)
+                .Add("wasm", "leave", "i:i", Leave)
                 .Add("wasm", "error", "ii:i", c =>
                 {
                     byte[] text = Encoding.UTF8.GetBytes(error);
                     c.Spend(text.Length);
                     c.Memory.Write(c.Int(0), text.AsSpan(0, Ints.Min(text.Length, Ints.Max(c.Int(1), 0))));
                     return text.Length;
-                });
+                })
+                // What a later plugin asks for, and this app has not.
+                .AddUnknown("wasm");
+        }
+
+        // What a joined module joins belongs to who joined that one, and not to code that can go.
+        static Instance Maker(Call c)
+        {
+            if (c.Caller == null)
+                Fail.Trap("only a module can join another one");
+            return c.Caller.Maker;
         }
 
         long Join(Call c)
         {
-            Instance caller = c.Caller;
-            if (caller == null)
-                Fail.Trap("only a module can join another one");
+            Instance caller = Maker(c);
             Store store = caller.Store;
             Settle(c);
-            // To read and check a byte takes as long as some instructions.
-            ReadOnlySpan<byte> bytes = c.Bytes(0);
-            c.Spend(1000 + bytes.Length * 10L);
             while (next < all.Length && all[next] != null)
                 next++;
             if (next == all.Length)
-            {
                 Array.Resize(ref all, next * 2);
-                store.Charge(next * 16L, "a joined module");
-            }
 #if !WASM_NO_GC
             store.Tidy();
 #endif
-            var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
-            store.Charge(one.Bytes, "a joined module");
+            var one = new Joined { Caller = caller };
             int id = next;
             all[id] = one;
+#if !WASM_NO_SNAPSHOTS
+            caller.Parts++;
+#endif
             try
             {
+                // To read and check a byte takes as long as some instructions.
+                ReadOnlySpan<byte> bytes = c.Bytes(0);
+                c.Spend(1000 + bytes.Length * 10L);
+                // With about 500 for the lists of it here.
+                long size = 500 + bytes.Length * 2L;
+                store.Charge(size, "a joined module");
+                one.Bytes = size;
                 // The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
                 var module = new Module(bytes.ToArray(), true, store.Rest, 1 << 14);
 #if !WASM_NO_TRACES
@@ -82,9 +98,8 @@ namespace PocketWasm
                 {
                     // Two callers of one joiner can take turns.
                     c.Spend(caller.Module.Exports.Length * 100L);
-                    known = new Imports(Imports).Add("env", caller);
-                    if (caller.Memory != null)
-                        known.Add("env", "memory", caller.Memory);
+                    // It has a memory, for the module came out of one.
+                    known = new Imports(Imports).Add("env", caller).Add("env", "memory", caller.Memory);
                     if (caller.Items[1].Length > 0)
                         known.Add("env", "table", caller.Items[1][0]);
                     lastCaller = caller;
@@ -92,29 +107,33 @@ namespace PocketWasm
                 store.Join(module, known, one);
                 return id + 1;
             }
-            catch (WasmTrap e)
-                when (e.Kind == TrapKind.Malformed || e.Kind == TrapKind.Invalid || e.Kind == TrapKind.Unlinkable)
+            // When the steps are over the call ends behind this, whatever it gives.
+            catch (WasmTrap e) when (!one.Starts && (e.Kind <= TrapKind.Unlinkable || e.Kind == TrapKind.Limit))
             {
                 error = e.Message;
-                Go(id, store, caller);
-                return 0;
+                Go(id, store, c.Caller);
+                return e.Kind == TrapKind.Limit ? NoRoom : NoModule;
             }
             catch
             {
-                Go(id, store, caller);
+                Go(id, store, c.Caller);
                 throw;
             }
         }
 
         long Leave(Call c)
         {
+            Instance caller = Maker(c);
             int id = c.Int(0) - 1;
-            if ((uint)id >= (uint)all.Length || all[id] == null || all[id].Caller != c.Caller || all[id].Leaves)
-                Fail.Trap("no such joined module");
-            all[id].Leaves = true;
-            leaving++;
+            if (id != -1)
+            {
+                if ((uint)id >= (uint)all.Length || all[id] == null || all[id].Caller != caller || all[id].Leaves)
+                    Fail.Trap("no such joined module");
+                all[id].Leaves = true;
+                leaving++;
+            }
             Settle(c);
-            return 0;
+            return leaving;
         }
 
         // Lets go of one that failed. Its start function may have made a stack that waits: then it goes as after "leave".
@@ -130,6 +149,9 @@ namespace PocketWasm
         void Part(int id, Store store)
         {
             store.Part(all[id]);
+#if !WASM_NO_SNAPSHOTS
+            all[id].Caller.Parts--;
+#endif
             all[id] = null;
             leaving--;
             next = Ints.Min(next, id);
@@ -148,21 +170,42 @@ namespace PocketWasm
         }
     }
 
-    // A module that was joined: who did it, what counts for it, and the numbers of its functions in the store.
+    // A module that was joined: who did it, what counts for it, and the numbers of its functions, tables and variables in the store.
     sealed class Joined
     {
         public Instance Caller,
             Made;
         public long Bytes;
-        public int[] Functions = new int[4];
+        public readonly PlaceList Functions = new PlaceList(),
+            Tables = new PlaceList(),
+            Globals = new PlaceList();
+
+        // Starts: it is made, and its start function begins.
+        public bool Starts,
+            Leaves;
+    }
+
+    sealed class PlaceList
+    {
+        public int[] All = new int[4];
         public int Count;
-        public bool Leaves;
+
+        public void Add(int one)
+        {
+            if (Count == All.Length)
+                Array.Resize(ref All, Count * 2);
+            All[Count++] = one;
+        }
     }
 
     partial class Store
     {
         // While a joined module is made: its functions are noted, and take the places of others that the same caller let go.
         Joined joining;
+
+        // Places of tables and variables that went with a joined module. Only another joined one takes them: the numbers of any other module follow each other, and compiled code counts on that.
+        readonly PlaceList freeTables = new PlaceList(),
+            freeGlobals = new PlaceList();
 
         internal long Rest
         {
@@ -185,8 +228,10 @@ namespace PocketWasm
         // While an instance is made: what is there belongs to it until its start function runs.
         internal void Making(Instance one)
         {
-            if (joining != null)
-                joining.Made = one;
+            if (joining == null)
+                return;
+            joining.Made = one;
+            one.maker = joining.Caller;
         }
 
         internal void Making(long bytes)
@@ -197,6 +242,8 @@ namespace PocketWasm
 
         internal void Starts()
         {
+            if (joining != null)
+                joining.Starts = true;
             joining = null;
         }
 
@@ -208,6 +255,10 @@ namespace PocketWasm
                 return false;
             if (one.Made == caller)
                 return true;
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // For looking at each in Part.
+            Spend(boxes);
+#endif
 #if WASM_COMPILED
             if (compiled > 0)
                 return true;
@@ -252,20 +303,59 @@ namespace PocketWasm
         // The code goes, and a function that traps takes the place of each of its functions: who kept a reference gets that one, or one of the same type that the same caller joins later.
         internal void Part(Joined one)
         {
-            for (int i = 0; i < one.Count; i++)
+            for (int i = 0; i < one.Functions.Count; i++)
             {
-                Function f = Functions[one.Functions[i]];
+                Function f = Functions[one.Functions.All[i]];
                 one.Bytes += Drop(f);
                 var gone = new Function(f) { Next = one.Caller.Free(f.TypeId) };
                 one.Caller.Free(f.TypeId) = f.Address;
                 Functions[f.Address] = gone;
             }
+            // What it did not import is its own, and nobody else can import anything of it.
+            for (int i = 0; i < one.Tables.Count; i++)
+            {
+                Table t = tables[one.Tables.All[i]];
+                one.Bytes += 64 + t.Items.Length * 4L;
+                t.Items = new int[0];
+                freeTables.Add(t.Address);
+            }
+            for (int i = 0; i < one.Globals.Count; i++)
+            {
+                int at = one.Globals.All[i];
+                one.Bytes += 64;
+                // A collector looks at all of them.
+                Globals[at] = 0;
+#if !WASM_NO_SIMD
+                GlobalsHigh[at] = 0;
+#endif
+                freeGlobals.Add(at);
+            }
+            Extern[] memories = one.Made?.Items[2];
+            if (memories != null)
+                for (int i = one.Made.Module.Imported[2]; i < memories.Length; i++)
+                    if (memories[i] != null)
+                        one.Bytes += ((Memory)memories[i]).Counts;
             Charge(-one.Bytes);
-            one.Count = 0;
-            one.Bytes = 0;
+#if WASM_NO_GC && !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // The list of objects that went out would keep the instance, and nobody counts that.
+            for (int i = 0; one.Made != null && i < boxes; i++)
+                if (boxedBy[i] == one.Made)
+                    boxedBy[i] = null;
+#endif
 #if !WASM_NO_GC
             Remove(one.Made);
 #endif
+        }
+
+        // For a table or a variable of a joined module: the place of one that is gone, or -1.
+        int Again(PlaceList its, PlaceList free)
+        {
+            if (its == null || free.Count == 0)
+                return -1;
+            int at = free.All[free.Count - 1];
+            its.Add(at);
+            free.Count--;
+            return at;
         }
 
         // Whether a function of a joined module took the place of one that is gone.
@@ -277,15 +367,8 @@ namespace PocketWasm
             f.Address = free;
             free = Functions[free].Next;
             Functions[f.Address] = f;
-            Note(f);
+            joining.Functions.Add(f.Address);
             return true;
-        }
-
-        void Note(Function f)
-        {
-            if (joining.Count == joining.Functions.Length)
-                Array.Resize(ref joining.Functions, joining.Count * 2);
-            joining.Functions[joining.Count++] = f.Address;
         }
     }
 
@@ -313,6 +396,28 @@ namespace PocketWasm
 
     partial class Instance
     {
+        // Who joined it, or null.
+        internal Instance maker;
+
+        internal Instance Maker
+        {
+            get { return maker ?? this; }
+        }
+
+#if !WASM_NO_SNAPSHOTS
+        // How many modules it joined that are still there.
+        internal int Parts;
+
+        // The memory of this one may say that they are there, and a state has none of them.
+        void Whole()
+        {
+            if (Parts > 0)
+                Fail.State(
+                    "the module joined others to itself, and a state has only its own things. It has to let them go first"
+                );
+        }
+#endif
+
         // For each type the first place of a function that is gone.
         int[] free = new int[0];
 

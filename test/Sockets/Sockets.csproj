@@ -12,10 +12,10 @@
     <DefineConstants>$(DefineConstants);$(Way)</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(Way)' == 'WASM_COMPONENTS'">
-    <ProjectReference Include="../../src/PocketWasm.Components/PocketWasm.Components.csproj" />
+    <ProjectReference Include="../../src/PocketWasm.Components/PocketWasm.Components.csproj" AdditionalProperties="Ticks=WASM_SOCKETS" />
   </ItemGroup>
   <ItemGroup Condition="'$(Way)' == 'WASM_CONVERTED'">
-    <ProjectReference Include="../../src/PocketWasm/PocketWasm.csproj" />
+    <ProjectReference Include="../../src/PocketWasm/PocketWasm.csproj" AdditionalProperties="Ticks=WASM_SOCKETS" />
     <Compile Include="../../plugins/components/host/*.cs" />
   </ItemGroup>
 </Project>

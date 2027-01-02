@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [NAME...]: what a server can bring to a game that shipped with Tiny. Game.cs is built first, with the ticks of Tiny and nothing else, and knows no language. Then plugins and programs come as files: each kind that the project speaks of, those of WebAssembly 3.0 translated by tools/lower. Each result is compared. NAME: only these of list.txt.
+# run.sh [NAME...]: what a server can bring to a game that shipped with Tiny. Game.cs is built first, with the ticks of Tiny and nothing else, and knows no language. Then plugins and programs come as files: each kind that the project speaks of, those of WebAssembly 3.0 translated by tools/lower. Each result is compared. NAME: only these of list.txt, or "kit": a second game, which has nothing but the component of Unity and the kit for a live game.
 #   il2cpp: the same as a program of Unity's il2cpp for x64. web: as one for a browser, without il2cpp's checks of arrays, as Unity builds it: BROWSERS, "chromium" without it, or others that bench/web.mjs knows. Each plugin gets a page of its own, for one run of the program is one frame. FILL=1: only makes the files, and prints their folder. TICKS: others than Tiny's, to see what is missed then.
 #   freeze NAME: keeps this game as it is now, for .NET, in the folder frozen: a release does it once, for its players have that app for years. frozen: the plugins of today against each app of that folder.
 # The languages are those of test/Languages, which this builds when they are not there: 900 MB of downloads and some minutes, and 15 more for OCaml and Java. What has no compiler here is NOT TRIED and an error. HAVE=1: takes only what is built already, and names the others: for test/check.sh. Needs what those need.
@@ -29,6 +29,8 @@ if [ $how = il2cpp ] || [ $how = web ]; then
   { echo "-define:$ticks"; printf '%s\n' "$here"/*.cs "$core"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/later.rsp"; app=("$(il2cpp later "$dll" "@$dll/later.rsp" Experimental | tail -1)"); [ $how = web ] || app[0]+=/app
 elif [ -n "${APP:-}" ]; then app=(dotnet "$APP")
 else build "$out/game"; app=(dotnet "$out/game/later.dll"); fi
+# A second game, whose team wrote no C# but the two lines of the kit: kit/Kit.cs.
+kit=""; [ $how != dotnet ] || [ -n "${APP:-}${FILL:-}" ] || { [ $# -gt 0 ] && [ "$*" != kit ]; } || { kit="$out/kit"; dotnet build "$here/kit" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$kit" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; }
 
 # ---- what comes later
 "$core/tools/lower/build.sh" "$out/lower" > /dev/null; "$core/plugins/languages/alone/build.sh" "$out/alone"; "$core/plugins/wasi/build.sh" "$to/wasi.wasm"; cp "$core/plugins/files/files.wasm" "$to/"; cp "$words/words.txt" "$words/words.js" "$words/words.lua" "$to/"
@@ -62,6 +64,10 @@ says 'tomorrow | tomorrow.wasm | | | | tries(); asks(1); asks(9) | ^=> -156 34 -
 says 'asks | asks.wasm | | | | asks(); tries() | ^=> 1010 -52$'
 says 'asks-and-forgets | asks.wasm | | | | forgets() | ^WasmTrap: nothing gives the function game\.gift\. A plugin can ask for it first'
 says 'switching | switching.wasm | | | | adds(1000) | ^=> 499500$'
+# A language that translates its programs on the device. An app of before joins nothing, and there it walks through them.
+"$core/samples/joins/build.sh" "$out/language.wasm" "$here/files/language.c"; small "$out/language.wasm" language
+times='ms, translated \d+\.\d+ ms, \d+ times as fast\n'; [[ " $parts " = *" join "* ]] && of="^translated into 373 bytes and joined in \\d+\\.\\d+ ms\\n(.*: .* $times){3}=> 0   0 2\$" || of='^this app joins nothing, so it walks\n(.*: .* ms\n){3}=> 100   0 2$'
+says "language | language.wasm | | | | play(); frame(); frame(); wrong(); rounds() | $of"
 # What was built for threads brings the memory that it would import.
 wasm-tools parse "$here/files/threads.wat" -o "$out/threads.wasm"; small "$out/threads.wasm" threads -memory
 says 'threads | threads.wasm | | | | count(1000); rest(5); start() | ^=> 500500 2 -1$'
@@ -119,6 +125,42 @@ if [ -s "$asks/asks3.wasm" ]; then
   known "$asks/asks3.wasm" "$join/wasi2.wasm" "$join/wasi3.wasm" "$join/http3.wasm" "$to/asks3.wasm"; says "http-0.3 | asks3.wasm | | | asks https://later.example https://other.example | run $(main asks3 0.3) | $answers"
   denied='^get: error ErrorCode::HttpRequestDenied\n(?s:.*)=> 0$'; says "http-0.2-not-there | asks2.wasm | no requests | | asks https://later.example https://other.example | run $(main asks2 0.2) | $denied"; says "http-0.3-not-there | asks3.wasm | no requests | | asks https://later.example https://other.example | run $(main asks3 0.3) | $denied"
 else lacks http "$asks/rust.txt" || true; fi
+
+# ---- the game with nothing but the component and the kit
+if [ -n "$kit" ]; then
+  live="$out/live"; phone="$out/phone"; mkdir "$phone"
+  publish() { node "$core/samples/live-game/publish.mjs" "$live" "$@" > "$out/publish.txt" 2>&1 || { cat "$out/publish.txt"; code=1; }; }
+  says_() { # WHAT WANTED: one start of the app on this phone, after one that hears of the plan
+    local got; got="$(dotnet "$kit/kit.dll" "$phone" "$live" | sed 's/^Error: //; /^    at /d' | cut -c1-300)" || true; grep -qP "(?s)^$2\$" <<< "${got//$'\n'/;}" && echo "ok     kit: $1" || { echo "WRONG  kit: $1: ${got//$'\n'/;}"; code=1; }
+  }
+  for one in 1:visit:3 2:again:0 3:once-more:0 4:breaks:8; do IFS=: read -r version word deep <<< "$one"
+    SAYS="$word" DEEP="$deep" rustc -C opt-level=s -C strip=symbols --target wasm32-wasip1 -o "$out/visits$version.wasm" "$here/files/visits.rs"; alone "$out/visits$version.wasm" "kit$version"; done; mv "$to/kit4.wasm" "$to/kit-breaks.wasm"
+  publish later 1 "$to/kit1.wasm" --percent 100
+  says_ "the first start of all" 'later\.1\.wasm: visit 1;the game drew few frames'
+  says_ "a file of the plugin stays" 'later\.1\.wasm: visit 2;the game drew few frames'
+  # The third visit goes deep, and the app allows less than that.
+  says_ "deeper than the app allows" 'later\.1\.wasm: visit 3;WebAssembly: later\.1\.wasm: could not call _start: Limit: call stack exhausted.*'
+  rm -r "$phone"; mkdir "$phone"; publish later --depth 100000 --registers no-limit
+  for i in 1 2; do says_ "visit $i of another phone" "later\.1\.wasm: visit $i;the game drew few frames"; done
+  says_ "the plan allows more" 'later\.1\.wasm: visit 3;later\.1\.wasm: 20000 calls deep;the game drew few frames'
+  publish later 2 "$to/kit2.wasm" --percent 100
+  says_ "the start that hears of version 2" 'later\.1\.wasm: visit 4;the game drew few frames'
+  says_ "version 2 has the files of version 1" 'later\.2\.wasm: again 5;the game drew few frames'
+  publish later --back
+  says_ "the start that hears of the way back" 'later\.1\.wasm: visit 6;the game drew few frames'
+  publish later 4 "$to/kit-breaks.wasm" --percent 100 --depth 100
+  says_ "back" 'later\.1\.wasm: visit 7;the game drew few frames'
+  # It counts, and breaks: the version before goes on from there, in the same start.
+  says_ "a version that breaks" 'later\.4\.wasm: breaks 8;.*could not call _start: Limit: call stack exhausted;.*later\.\d\.wasm: (visit|again) 9;the game drew few frames'
+  publish later 5 "$to/kit3.wasm" --percent 100 --folder-megabytes none
+  says_ "the start that hears of version 5" 'later\.4\.wasm: breaks 10;the game drew few frames'
+  says_ "a folder that the plan takes away" 'later\.5\.wasm: it cannot keep a file: .*;the game drew few frames'
+  if (cd "$here/files" && GOOS=wasip1 GOARCH=wasm GO111MODULE=off go build -ldflags "-s -w" -o "$out/naps.wasm" naps.go 2> "$out/go.txt"); then
+    alone "$out/naps.wasm" kit4; rm -r "$phone" "$live"; mkdir "$phone"; publish later 1 "$to/kit4.wasm" --percent 100 --start-milliseconds-per-frame 2
+    says_ "a program in Go that sleeps" 'later\.1\.wasm: good night;later\.1\.wasm: first second;later\.1\.wasm: good morning true;the game drew on'
+  else echo "NOT TRIED the program that sleeps: $(tail -1 "$out/go.txt")"; [ -n "${HAVE:-}" ] || code=1; fi
+  [ $# -eq 0 ] || exit $code
+fi
 
 [ -z "${FILL:-}" ] || { [ -z "$missing" ] || echo "not in it:$missing" >&2; echo "$to"; exit $code; }
 if [ $how = web ]; then

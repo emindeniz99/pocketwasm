@@ -70,16 +70,14 @@ public class ShopPrices : MonoBehaviour
 ```sh
 node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # version 5, for 1 percent
 node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
-node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it may use 8 MB, whatever your app says
-node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
-node samples/live-game/publish.mjs LIVE shop --million-steps-for-long-work 50  # and 50 for its start and for Begin
-node samples/live-game/publish.mjs LIVE shop --download-megabytes 100      # its file may have 100 MB
-node samples/live-game/publish.mjs LIVE shop --timeout-seconds 900         # and take 15 minutes on a slow network
+node samples/live-game/publish.mjs LIVE shop --megabytes 8 --million-steps 2  # it may use 8 MB and 2 million steps for a call, whatever your app says
+node samples/live-game/publish.mjs LIVE shop --requests-in-minute 30       # any number of the table below, or no-limit
 node samples/live-game/publish.mjs LIVE shop --servers "a.example b.example"  # whom it may ask: these two alone
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
 node samples/live-game/publish.mjs LIVE --on                               # all that were on before
+node samples/live-game/publish.mjs LIVE --look-again-seconds 60            # the game asks each minute, and not every five
 ```
 
 **`--off` holds at once, `--on` one start later.** The first start only hears of it, and the next one has the plugin. The kit does not wait for the server when it knows "off": while something is wrong, no player should stand in front of a start that waits.
@@ -89,10 +87,39 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
-- **A later plugin may need more than your app allows,** and one that holds phones up less. These five limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Million Steps For Long Work*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again, and `no-limit` in place of a number of steps means as many as it takes. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
 - **The servers that a plugin may ask** stand in the plan too, with `--servers`, in place of *Servers* of your `Prepare`. `"*"` is any over https, which an app that says nothing has already, `none` is nobody, and 0 takes the list out again. So an app that was released with a list does not need an update for a new server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
 - **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, say which servers they may ask, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+
+### The limits of a plugin
+
+A later plugin may need more than your app allows, and one that holds phones up less. Each limit that an app has can stand in the plan, for one version of a plugin. It counts in place of the field in your `Prepare`, from the next start on:
+
+| For `publish.mjs` | The field | Without a word of yours |
+|---|---|---:|
+| `--million-steps`, `--million-steps-for-long-work` | *Million Steps*, *Million Steps For Long Work* | 20, 500 |
+| `--milliseconds-per-frame`, `--start-milliseconds-per-frame` | *Milliseconds Per Frame*, *Start Milliseconds Per Frame* | 2, all in one frame |
+| `--megabytes`, `--folder-megabytes` | *Memory Megabytes*, *Folder Megabytes* | 64, 64 |
+| `--depth`, `--registers` | *Depth*, *Registers* | 8,192, 131,072 |
+| `--download-megabytes`, `--timeout-seconds` | *Max Download Megabytes*, *Timeout Seconds* | 64, 300 |
+| `--lines-per-frame` | *Lines Per Frame* | 100 |
+| `--requests-at-once`, `--requests-in-minute`, `--bytes-sent`, `--bytes-received` | `RequestsAtOnce`, `RequestsInMinute`, `BytesSent`, `BytesReceived` of `HttpRules` | no limit |
+| `--bytes-held`, `--request-seconds` | `BytesHeld`, `Seconds` of `HttpRules` | 32,000,000, 30 |
+| `--letters-in-url`, `--bytes-of-headers` | `LettersInUrl`, `BytesOfHeaders` of `HttpRules` | 2,000, 8,000 |
+| `--sockets`, `--socket-buffer` | `MaxSockets`, `MaxBuffer` of `Sockets` | 32, 1 MB |
+
+- **`no-limit` in place of a number** is none, and 0 takes the limit out of the plan again. `--folder-megabytes none` is no folder.
+- **Give a limit together with the new file.** A version that failed twice on a phone is left alone there, also when it gets more later.
+- **There is no ceiling in the app.** Who holds your server can raise a limit: it is your server.
+- **A plugin of yours asks your server in a loop by mistake?** Then each player does, as often as the phone can, for the app has no limit of its own. `--requests-in-minute 30` or `--off` ends it without an update, as soon as the phones look again.
+- **An app passes over a limit that it does not know,** and says so in the Console.
+
+### Files of a plugin
+
+A plugin that opens files has a folder on the phone with the name that you gave to `Live.Use`, the same for all its versions. A program for WASI needs [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before, and a component [the converter](../plugins/components/join/README.md). `publish.mjs` sees that it opens files and puts the file system into its file, 10 KB zipped: your app needs nothing for it but the tick *Files for programs*, which *Tiny* and *Full* have. An app that has `files.wasm` itself can do with `--no-files`. [When it is on the disk, and what a player can lose](../unity/settings.md#in-the-component).
+
+- **The version before finds the files of the newer one,** when a phone goes back. So write a new form of a file under a new name.
+- **To delete what a plugin kept,** publish a version that does it, or call `plugin.DeleteFiles()` in your C#, such as for an account that the player deletes.
 
 ## All your scripts as one plugin
 
@@ -226,7 +253,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The server is slow | nothing: nobody waits for it but at the first start. After 10 seconds the question ends | | |
 | The answer is something else: the page of a hotel's network, half a file, no end | nothing | a warning in the Console | look at the address |
 | The new `.wasm` is not there, or damaged | the version before | a report `Load, HTTP/1.1 404 Not Found` with the address, or `Malformed` | upload it. It does not count against the version |
-| The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
+| The disk is full | the plugin all the same, loaded at each start. What it wants to keep in a file is not kept, and it hears that | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
 | An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded. When the plugin asks first, the new one, without what this app lacks | nothing: it is no failure | [nothing, or let the plugin ask](#apps-of-different-ages) |
 | It breaks in one version of your app, or on iOS alone | the version that you give these phones | reports that name the app and the phone | [a version for them](#only-one-app-breaks) |
@@ -292,9 +319,9 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
 - [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
-- [ ] Set *Million Steps*, *Million Steps For Long Work* and *Memory Megabytes* for the slowest phone that you support, on that phone.
+- [ ] Set *Million Steps*, *Million Steps For Long Work* and *Memory Megabytes* for the slowest phone that you support, on that phone. The plan can change each of them later.
 - [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
-- [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). Your game gives plugins a folder? Then call `services.Flush()` in your `OnApplicationPause` too, and let the plugin close its files in `app_event`: Unity does not say which of the two comes first.
+- [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). The files of a plugin in the component are on the disk then by themselves. Your own C# makes `Services`? Then call `services.Flush()` in your `OnApplicationPause`.
 - [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. [As a file that has started](#all-your-scripts-as-one-plugin) they are a plugin of the kit. Events have their own.
 - [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
@@ -356,6 +383,13 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **Rows of your tables:** one by table and number. [Large tables stay in C#](script-host.md#large-tables).
 - [ ] **All away, and anew:** close what scripts made, [start their engine again](script-host.md#begin-the-scripts-anew), and `scripts.Collect()` behind the loading screen.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
+- [ ] **A picture from bytes:** one that a plugin made or fetched itself, such as a code for a partner. Unity's `ImageConversion.LoadImage` does it, and the large open door does not reach that.
+- [ ] **Sound,** by its name.
+- [ ] **Where the fingers are,** for a small game that nobody has planned.
+- [ ] **When the app goes to the background,** for scripts as text: [a few lines](../unity/first-script.md#go-on). A plugin hears it by itself.
+- [ ] **A word for one player,** which your own server sends after the login: `Live.Words += " tester"` before the first plugin starts. So support can give one phone another version.
+- [ ] **What the app may ask the phone for:** a sentence for the camera, the microphone or the photos in `Info.plist` ([without it iOS ends the app](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CocoaKeys.html)), each permission in the manifest of [Android](https://developer.android.com/training/permissions/declaring). No download adds one.
+- [ ] **Parts of Unity that only a later asset bundle will use,** such as particles: with *Strip Engine Code* Unity [takes out what the app does not use](https://docs.unity3d.com/2018.3/Documentation/Manual/IL2CPP-BytecodeStripping.html). Name them in a `link.xml`, and try one such bundle in a real build.
 - [ ] **What nobody foresees:** [the open door](open-door.md), a file to copy, lets plugins and scripts of your own team find each class of the game by its name, for 16 KB. The large one also reaches Unity and waits, for 140, and its list has to be right before the release.
 
 [The host for events](../tools/scripts/docs/building-blocks.md) has most of them as interfaces, and `has(name)` tells an event what this app can do.

@@ -10,6 +10,7 @@ docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.s
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/doors.md | __attribute__((import_module("app"), import_name("tomorrow"))) | test/Later/files/tomorrow.wat asks an app of today the same
 docs/doors.md | __attribute__((import_module("game"), import_name("HAS-gift"))) | test/Later/files/asks.wat asks an app of today the same. Compiled and run by hand on 2027-01-01
+docs/doors.md | __attribute__((import_module("wasm"), import_name("HAS-join"))) | samples/joins/tiny.c has these lines, and test/Later runs it in an app of today and in one of before
 docs/doors.md | __attribute__((export_name("app_event"))) | unity/Check/make.sh has a module with this function, and Program.cs says each number to it
 docs/doors.md | #[no_mangle] pub extern "C" fn app_event | the same in Rust
 docs/doors.md | behaviour.Place += | one line of a script: test/Later/run.sh sends the same text to tools/lower

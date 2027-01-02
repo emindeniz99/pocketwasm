@@ -1336,6 +1336,7 @@ static class Program
         Stores();
 #if !WASM_NO_JOIN
         Joins();
+        JoinDoor.All(Check);
 #endif
 
         // C# gives all steps that there are and calls back. A place in the code is added to them, so they must not be the highest number: a jump over much code, and then a loop that looks at them.
@@ -2441,17 +2442,17 @@ static class Program
             .Type("i", "i")
             .Type("iii", "")
             .Add(2, "wasm", "join", 0, 0)
-            .Add(2, "wasm", "leave", 0, 1)
+            .Add(2, "wasm", "leave", 0, 2)
             .Add(2, "wasm", "error", 0, 0)
             .Add(2, "e", "h", 0, 0)
             .Add(4, 0x70, 0, 20)
             .Add(5, 0, 2)
             .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
-            .Function(1, null, 0x20, 0, 0x10, 1)
+            .Function(1, null, 0x20, 0, 0x10, 1, 0x1A)
             .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 2)
             .Function(0, null, 0x20, 1, 0x20, 0, 0x11, 2, 0)
             .Function(0, null, 0x20, 0, 0x20, 1, 0x6A)
-            .Function(0, null, 0x20, 1, 0x10, 1, 0x20, 0, 0x20, 1, 0x41, 0xE8, 0x07, 0x6C, 0x6A)
+            .Function(0, null, 0x20, 1, 0x10, 1, 0x1A, 0x20, 0, 0x20, 1, 0x41, 0xE8, 0x07, 0x6C, 0x6A)
             .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 3)
             .Function(
                 3,
@@ -2478,6 +2479,7 @@ static class Program
                 3,
                 0x10,
                 1,
+                0x1A,
                 0x0C,
                 0,
                 0x0B
@@ -2524,7 +2526,7 @@ static class Program
         Check(End(() => one.Call("call", 3, 10)) == "Trap" && one.Call("call", 4, 10) == 17, "one that is gone");
         Check(
             End(() => one.Call("leave", 1)) == "Trap"
-                && End(() => one.Call("leave", 0)) == "Trap"
+                && End(() => one.Call("leave", -1)) == "Trap"
                 && End(() => one.Call("leave", 99)) == "Trap",
             "an id that is none"
         );
@@ -2553,16 +2555,16 @@ static class Program
 
         // Refused ones leave nothing behind.
         Check(
-            join(one, new byte[8]) == 0 && error().StartsWith("magic header not detected: no .wasm file"),
+            join(one, new byte[8]) == -45 && error().StartsWith("magic header not detected: no .wasm file"),
             "what is no module: " + error()
         );
         Check(
-            join(one, Adds(5, 3, "sub")) == 0
+            join(one, Adds(5, 3, "sub")) == -45
                 && error() == "unknown import: env.sub. Imports.Add has to give it as \"ii:i\"",
             "an import that is not there: " + error()
         );
         Check(
-            join(one, new Build().Type("", "i").Function(0, null, 0x42, 1).Bytes()) == 0
+            join(one, new Build().Type("", "i").Function(0, null, 0x42, 1).Bytes()) == -45
                 && error().StartsWith("type mismatch"),
             "a wrong module: " + error()
         );
@@ -2670,9 +2672,9 @@ static class Program
             "200 modules that are dear to check: " + clock.ElapsedMilliseconds + " ms"
         );
         int most = 0;
-        while (End(() => join(one, Adds(5, 7))) == "returned" && most < 1000000)
+        while (join(one, Adds(5, 7)) > 0 && most < 1000000)
             most++;
-        Check(most > 1000 && most < 100000, "memory ends after " + most + " modules");
+        Check(most > 1000 && most < 100000, "memory ends after " + most + " modules: " + error());
 
         // Functions that run while their module is let go.
         store = new Store(new Limits { Fuel = 20000000, Bytes = 8 << 20 });
@@ -2696,7 +2698,7 @@ static class Program
         Check(one.Call("through", 0, 0) == 14, "between two calls of C# it stays");
         Check(
             one.Call("call", 3, 10) == 14
-                && join(one, new byte[8]) == 0
+                && join(one, new byte[8]) == -45
                 && End(() => one.Call("call", 3, 10)) == "Trap",
             "and goes when that is over"
         );
@@ -2731,7 +2733,7 @@ static class Program
         );
         Check(id == 1 && one.Call("call", 3, 10) == 11, "a function that runs keeps its code: " + error());
         Check(
-            join(one, new byte[8]) == 0
+            join(one, new byte[8]) == -45
                 && End(() => one.Call("call", 3, 10)) == "Trap"
                 && one.Call("call", 6, 10) == 17,
             "and goes when it is over"
@@ -3759,18 +3761,18 @@ static class Program
             "a state after a call without fuel, " + n + " times with objects: " + end
         );
 #if !WASM_NO_JOIN
-        // The same with modules that are joined and let go. Each has a segment with such an array; variables stay in the store and count.
+        // The same with modules that are joined and let go. Each has a segment with such an array.
         byte[] with = new Build().Add(1, array).Add(9, 5, 0x6A, 1, 0x41, S(3000), 0xFB, 7, 0, 0x0B).Bytes();
         one = new Instance(
             new Module(
                 new Build()
                     .Type("ii", "i")
-                    .Type("i", "")
+                    .Type("i", "i")
                     .Type("ii", "")
                     .Add(2, "wasm", "join", 0, 0)
                     .Add(2, "wasm", "leave", 0, 1)
                     .Add(5, 0, 1)
-                    .Function(2, none, 0x20, 0, 0x20, 1, 0x10, 0, 0x10, 1)
+                    .Function(2, none, 0x20, 0, 0x20, 1, 0x10, 0, 0x10, 1, 0x1A)
                     .Export("both", 0, 2)
                     .Bytes()
             ),

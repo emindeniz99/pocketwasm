@@ -264,7 +264,12 @@ namespace UnityEngine
 
         internal static void Warn(string text)
         {
-            logMessageReceivedThreaded?.Invoke(text, "", LogType.Warning);
+            Hear(text, LogType.Warning);
+        }
+
+        internal static void Hear(string text, LogType type)
+        {
+            logMessageReceivedThreaded?.Invoke(text, "", type);
         }
 
         public static void SetStackTraceLogType(LogType type, StackTraceLogType what) { }

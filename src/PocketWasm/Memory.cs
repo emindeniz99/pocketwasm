@@ -255,6 +255,14 @@ namespace PocketWasm
         }
 #endif
 
+#if !WASM_NO_JOIN
+        // What the store counts for it.
+        internal long Counts
+        {
+            get { return Counted(Size); }
+        }
+#endif
+
         /// <summary>Makes it larger by so many pages, as <c>memory.grow</c> does, and gives the size before, in pages. -1 when <see cref="Limits.Bytes"/> or its own greatest size does not allow it, and then nothing changed. In a function that a module called it costs fuel.</summary>
         public long Grow(long pages)
         {

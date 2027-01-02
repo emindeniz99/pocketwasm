@@ -742,7 +742,7 @@ Joiner.cs
 
 a joined module of another caller
 Joiner.cs
-< all[id].Caller != c.Caller ||
+< all[id].Caller != caller ||
 > 
 
 a joined module is let go twice
@@ -757,13 +757,13 @@ Store.cs
 
 a refused module stays
 Joiner.cs
-< error = e.Message;\n\t\t\t\tGo(id, store, caller);
+< error = e.Message;\n\t\t\t\tGo(id, store, c.Caller);
 > error = e.Message;
 
 what a start function makes belongs to the joined module
 Joiner.cs
-< internal void Starts() { joining = null; }
-> internal void Starts() { }
+< joining.Starts = true;\n\t\t\tjoining = null;
+> joining.Starts = true;
 
 elements of a joined module stay
 Joiner.cs
@@ -890,10 +890,40 @@ Instance.cs
 < if (pass == 0) continue;
 > 
 
+a program that sleeps by itself goes on at once
+Services.cs
+< c.Sleep(c.Long(0));
+> ;
+
+a sleep never ends
+Pause.cs
+< if (Ends != 0 && Stopwatch.GetTimestamp() >= Ends)
+> if (false)
+
+a sleep in a call that cannot wait is a trap
+Imports.cs
+< if (time > 0 && store.CanStop)
+> if (time > 0)
+
+two programs in one folder of the device have the same files
+ServicesFiles.cs
+< "/files" + Label + "."
+> "/files" + "."
+
+files that are deleted stay
+ServicesFiles.cs
+< isGone &= KeptFile.Delete(Path(i));
+> ;
+
+nobody hears that the device refuses a program its files
+ServicesFiles.cs
+< Refused?.Invoke(Why(began));
+> ;
+
 a program sleeps and nobody hears
 Services.cs
-< Sleep?.Invoke(c, c.Long(0));
-> 
+< Sleep(c, c.Long(0));
+> ;
 
 a number of a C# function without a signature is a function of the store
 Store.cs
@@ -1600,6 +1630,91 @@ Stacks.cs
 < Resume.Regions = new[] { new Region { To = 1, Pc = 6, At = 1, Reference = true } };
 > 
 
+a full limit ends a module that joins another one
+Joiner.cs
+< || e.Kind == TrapKind.Limit)
+> )
+
+what the start function of a joined module runs into is an answer
+Joiner.cs
+< !one.Starts && (
+> (
+
+a join says no module when there is no room
+Joiner.cs
+< return e.Kind == TrapKind.Limit ? NoRoom : NoModule;
+> return NoModule;
+
+a table of a joined module stays counted
+Joiner.cs
+< one.Bytes += 64 + t.Items.Length * 4L;
+> 
+
+the place of a table of a joined module stays taken
+Joiner.cs
+< freeTables.Add(t.Address);
+> 
+
+a variable of a joined module stays counted
+Joiner.cs
+< one.Bytes += 64;
+> 
+
+the place of a variable of a joined module stays taken
+Joiner.cs
+< freeGlobals.Add(at);
+> 
+
+a memory of a joined module stays counted
+Joiner.cs
+< one.Bytes += ((Memory)memories[i]).Counts;
+> ;
+
+an object that a joined module gave away keeps its memory
+Joiner.cs
+< boxedBy[i] = null;
+> boxedBy[i] = boxedBy[i];
+
+a tag of a joined module stays counted
+Externs.cs
+< store.Making(64L);
+> 
+
+a table that a joined module took again is not its own
+Joiner.cs
+< its.Add(at);
+> 
+
+two joined modules get the same place for a variable
+Joiner.cs
+< free.Count--;
+> 
+
+what a joined module joins belongs to that one
+Joiner.cs
+< return c.Caller.Maker;
+> return c.Caller;
+
+leave does not say how many wait
+Joiner.cs
+< return leaving;
+> return 0;
+
+a function of the module wasm of a later day is an error
+Joiner.cs
+< .AddUnknown("wasm")
+> 
+
+a state is saved without the modules that were joined
+Joiner.cs
+< if (Parts > 0)
+> if (false)
+
+a module that left counts for the state
+Joiner.cs
+< all[id].Caller.Parts--;
+> 
+
 the code of a joined module goes while a stack of it stands
 Joiner.cs
 < if (stacks[i].First != null ? stacks[i].First.Home == one.Made : Among(one, stacks[i].Frames, stacks[i].Calls)) return true;
@@ -2224,8 +2339,8 @@ Instance.cs
 
 calls for files cost nothing
 ServicesFiles.cs
-< int cost = i < 8 ? 0 : 5000;
-> int cost = 0;
+< c.Spend(what < 4 ? 0 : 5000);
+> ;
 
 a program has all steps for its files
 ServicesFiles.cs
@@ -2998,9 +3113,9 @@ Imports.cs
 > its != null && !items.ContainsKey("?" + wanted.Module) ? (items
 
 the name of a section goes on behind it, before the signature
-Loader.cs
-< r.End = end;
-> 
+Reader.cs
+< End = end; if (id == 0 && Name() == name)
+> if (id == 0 && Name() == name)
 
 a part of the names has more than its length
 Trace.cs

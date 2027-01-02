@@ -1,5 +1,5 @@
 // TCP and UDP for plugins, over System.Net.Sockets of .NET. The plugin sockets3.wasm makes wasi:sockets of it. Never in WebGL, for a browser has no sockets.
-#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

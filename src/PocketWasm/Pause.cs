@@ -144,6 +144,9 @@ namespace PocketWasm
         internal int Turns;
 #endif
 
+        // Of app.sleep: it is over by itself at this time. 0: it waits for the game.
+        internal long Ends;
+
         // Another thread may give them.
         internal volatile long[] Results;
 
@@ -158,6 +161,8 @@ namespace PocketWasm
 #if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             store.Look(this);
 #endif
+            if (Ends != 0 && Stopwatch.GetTimestamp() >= Ends)
+                Results = new long[0];
 #if !WASM_NO_STACKS
             if (Group != null && Results == null && (Group.Turns != Turns || Group.Came() != 1))
                 Results = new long[0];
@@ -216,12 +221,12 @@ namespace PocketWasm
 
         // Whether the code that runs now may stop: no C# function stands between it and Go.
 #if WASM_COMPILED
-        bool CanStop
+        internal bool CanStop
         {
             get { return nesting == 1 && running != null && compiled == 0; }
         }
 #else
-        bool CanStop
+        internal bool CanStop
         {
             get { return nesting == 1 && running != null; }
         }

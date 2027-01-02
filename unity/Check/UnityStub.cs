@@ -1306,6 +1306,9 @@ namespace UnityEngine
         public static void Log(object message, Object context)
         {
             Lines.Add(message + "");
+#if TRIAL
+            Application.Hear(message + "", LogType.Log);
+#endif
         }
 
         public static void LogWarning(object message, Object context = null)

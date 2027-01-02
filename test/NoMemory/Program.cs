@@ -434,7 +434,7 @@ static class Program
             .Type("i", "i")
             .Type("i", "")
             .Add(2, "wasm", "join", 0, 0)
-            .Add(2, "wasm", "leave", 0, 2)
+            .Add(2, "wasm", "leave", 0, 1)
             .Add(4, 0x70, 0, 10)
             .Add(5, 0, 1)
             .Function(0, null, 0x20, 0, 0x20, 1, 0x6A)
@@ -447,7 +447,9 @@ static class Program
                 Build.S(joined.Length),
                 0x10,
                 0,
-                0x45,
+                0x41,
+                0,
+                0x48,
                 0x04,
                 0x40,
                 0x41,
@@ -462,7 +464,7 @@ static class Program
                 1,
                 0
             )
-            .Function(2, null, 0x20, 0, 0x10, 1)
+            .Function(2, null, 0x20, 0, 0x10, 1, 0x1A)
             .Export("table", 1, 0)
             .Export("add", 0, 2)
             .Export("go", 0, 3)

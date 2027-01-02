@@ -5,7 +5,7 @@ command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; ticks="${TICKS:-WASM_SIGNATURES}"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER
-  local parts=("$here"/../src/PocketWasm/*.cs) ticks="$ticks"; [[ "$1" != Component* && "$1" != Wasi?* && "$1" != Sockets ]] || { parts+=("$here"/../src/PocketWasm.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
+  local parts=("$here"/../src/PocketWasm/*.cs) ticks="$ticks"; [[ "$1" != Component* && "$1" != Wasi?* && "$1" != Sockets ]] || { parts+=("$here"/../src/PocketWasm.Components/*.cs); ticks+=";WASM_COMPONENTS;WASM_SOCKETS"; }
   local flags=(); [[ "$1" != Guests ]] || { parts+=("$here"/../src/PocketWasm.Guests/*.cs); ticks+=";WASM_GUESTS"; flags=("$(. "$here/../bench/common.sh"; generator)"); }
   local more=(); case $1 in ComponentPrograms) more=("$here/Wasi/Raw.cs") ;; Use) more=("$here/Safety/Build.cs") ;; Lower) more=(-define:TRANSLATED "$here/Safety/Atomics.cs" "$here/Safety/Build.cs") ;; Wasi) more=("$here/Safety/Build.cs" "$here/../plugins/files/RealFolder.cs") ;; WasiHttp) more=("$here/Safety/Build.cs" "$here"/../plugins/components/host/*.cs) ;; WasiMore | ComponentNames) more=("$here"/../plugins/components/host/*.cs) ;; Random) more=("$here/Slices.cs") ;; Languages) more=("$here/Safety/Build.cs" "$here"/../plugins/languages/*.cs) ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
   mkdir -p "$out/$1"

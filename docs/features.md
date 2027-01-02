@@ -36,18 +36,18 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 7.5 | 2.7 | [tools/to-csharp](../tools/to-csharp/README.md) |
 | Pausing | 39.0 | 38.8 | 2% of time |
 | Stacks for a plugin | 9.6 | 10.6 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
-| Joining | 4.2 | 6.3 |  |
+| Joining | 4.2 | 6.3 | a plugin makes WebAssembly while it runs, such as a language that translates its programs on the phone: [docs/doors.md](doors.md#webassembly-that-a-plugin-makes) |
 | The calls of a trap | 4.6 | 5.4 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
 | The switch of the main loop once more, for phones | 0.6 | 1.1 | 5 to 11% less time there, and in no other build ([measured](research/2026-12-27-a-second-switch-from-csharp.md)) |
 | Services: time, random bytes, streams and files for programs | 42.3 | 39.6 | with the files |
 | Files for programs | 10.7 | 12.3 | and [files.wasm](../plugins/files/README.md) beside it, which can come from a server |
 | WASI without files | 3.3 | 5.7 |  |
-| Sockets for plugins | 108.2 | 116.6 | nearly all of it is .NET's own code. Not in *Tiny* and never in WebGL: [docs/sockets.md](sockets.md) |
+| Sockets for plugins | 108.2 | 116.6 | nearly all of it is .NET's own code. A tick of its own, in neither *Full* nor *Tiny*, and never in WebGL: [docs/sockets.md](sockets.md) |
 | Kept modules (Loader) | 8.6 | 7.7 | programs that already use files get it for almost nothing |
 | Modules from a server, in the component | 32.9 | 33.0 |  |
 | Signatures with Ed25519 | 4.9 | 9.1 | no expert has checked it |
 | Component Model | 104.0 | 96.1 | [docs/components.md](components.md) |
-| **The package with all of it**, without the lines with a define that adds | 360.3 | 361.6 |  |
+| **The package with all of it**, without the lines with a define that adds | 254.1 | 248.0 |  |
 
 ## What is not there
 

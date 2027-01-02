@@ -56,7 +56,7 @@ one() { # NAME: one kind of test
     stacks) app="$(program stacks Stacks)"; file="$(FILL=1 TICKS="$ticks" "$here/Stacks/run.sh")"; run "$app" "$file" $((100000 / ${SLOWER:-1})) || code=1; run "$app" "$file" $((300000 / ${SLOWER:-1})) time
       [[ "$ticks" = *WASM_NO_GC* || "$ticks" = *WASM_NO_EXCEPTIONS* ]] || run "$app" official "$(FILL=1 env -u FLAGS "$here/Stacks/proposal.sh" 2> /dev/null)" || code=1 ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 env -u FLAGS "$here/Use/run.sh")" || code=1 ;;
-    components | programs | http | sockets | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
+    components | programs | http | sockets | more) ticks="$ticks;WASM_COMPONENTS;WASM_SOCKETS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     # TIME=time: what a call costs, with MANY marked functions.
     repairs) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; made="$(FILL=1 "$here/Repairs/run.sh")"; app="$(program repairs Repairs)"; run "$app" "$made" ${TIME:-} || code=1 ;;
     guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; (ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1

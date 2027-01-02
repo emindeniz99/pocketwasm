@@ -37,7 +37,7 @@ namespace PocketWasm
         /// <summary>The time in nanoseconds since 1970. Without it, the clock of the system.</summary>
         public Func<long> Now;
 
-        /// <summary>Lets the program sleep for so many nanoseconds. With <c>call.Later()</c> the program pauses until the game says <c>Done()</c>. Without it a sleep ends at once, because nothing here may hold up the game.</summary>
+        /// <summary>Lets the program sleep for so many nanoseconds, in your way: with <c>call.Later()</c> it pauses until the game says <c>Done()</c>. Without it a call that <see cref="Function.Begin"/> made waits by itself, and its <see cref="Execution.Run"/> does nothing until the time is over. In any other call a sleep ends at once, for nothing here may hold up the game.</summary>
         public Action<Call, long> Sleep;
 
         /// <summary>Gives functions of your own in the place of those here, each time a module gets them: plugins/files/RealFolder.cs, or files from a pack of your game.</summary>
@@ -52,35 +52,48 @@ namespace PocketWasm
         /// <summary>Gives a module the functions.</summary>
         public Imports AddTo(Imports imports)
         {
-            if (!HasFiles(imports))
-                Alone(imports);
-            // By itself, because the game may answer it later. sleep(nanoseconds)
-            imports.Add("app", "sleep", "l:", c =>
-            {
-                c.Spend(1000);
-                Sleep?.Invoke(c, c.Long(0));
-                return 0;
-            });
-            // What a later plugin asks for, and this app has not.
-            imports.AddUnknown("app").AddUnknown("http").AddUnknown("sockets");
-            More?.Invoke(this, imports);
-            return imports;
-        }
-
-        // Without a file system: texts, time, random bytes, the end and the three streams. No other number is open, and the libraries of C and Rust make "no such file" of that.
-        void Alone(Imports imports)
-        {
-            // Which stream a number is, or -1, and what the program keeps with it.
+#if !WASM_NO_FILES
+            // Here it says what is missing, and not in the first call.
+            if (Files != null || Folder != null)
+                System();
+            int number = ++programs;
+            Action ended = () => Own(".left", null, null, number);
+#endif
+            // Without a file system: which stream a number is, or -1, and what the program keeps with it.
             var streams = new[] { 0, 1, 2 };
             var notes = new long[3];
             string[] all = Functions.Split(' ');
             for (int i = 0; i < all.Length; i += 2)
             {
                 int what = i / 2;
-                imports.Add("app", all[i], all[i + 1], c => Answer(c, what, streams, notes));
+                string name = all[i];
+                imports.Add("app", name, all[i + 1], c =>
+#if !WASM_NO_FILES
+                    // In the call, for the component of Unity knows only then whether its module brings one.
+                    Files != null ? Ask(c, what, name, number, ended) :
+#endif
+                        Answer(c, what, streams, notes)
+                );
             }
+            // By itself, because the game may answer it later. sleep(nanoseconds)
+            imports.Add("app", "sleep", "l:", c =>
+            {
+                c.Spend(1000);
+                if (Sleep != null)
+                    Sleep(c, c.Long(0));
+#if !WASM_NO_PAUSE
+                else
+                    c.Sleep(c.Long(0));
+#endif
+                return 0;
+            });
+            // What a later plugin asks for, and this app has not.
+            imports.AddUnknown("app").AddUnknown("http").AddUnknown("sockets").AddUnknown("wasm");
+            More?.Invoke(this, imports);
+            return imports;
         }
 
+        // Without a file system: texts, time, random bytes, the end and the three streams. No other number is open, and the libraries of C and Rust make "no such file" of that.
         // The numbers of Functions. files.c says what each one takes, and answers the same.
         long Answer(Call c, int what, int[] streams, long[] notes)
         {
