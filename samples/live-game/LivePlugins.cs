@@ -1,4 +1,4 @@
-// The plugins of a game that is in the store: your server says which version runs, for how many players, or that none does. A version that fails twice on a phone is left alone there. Copy this file and LivePlan.cs into Assets. docs/live-game.md
+// The plugins of a game that is in the store, and its scripts and other texts: your server says which version runs, for how many players, or that none does. A version that fails twice on a phone is left alone there. Copy this file and LivePlan.cs into Assets. docs/live-game.md
 #nullable disable
 #if UNITY_5_3_OR_NEWER
 using System;
@@ -56,6 +56,11 @@ namespace LiveGame
             public string Error;
             public LastCalls Calls;
             public int Frames; // since the error
+
+            // Of a text: what the game does with it, whether the game has one, and the sum of the one that is on its way.
+            public Action<string> Text;
+            public bool HasText;
+            public string Asks;
         }
 
         readonly List<One> all = new List<One>();
@@ -108,10 +113,24 @@ namespace LiveGame
         /// <param name="gone">There is no plugin, or no more: the game does without it until the next start.</param>
         public void Use(string name, Action<WasmBehaviour> prepare, Action gone)
         {
+            Add(name, prepare, null, gone);
+        }
+
+        /// <summary>The same for a text of your server: a script for ScriptHost, or settings in JSON. Call it once, in Start.</summary>
+        /// <param name="use">Gets the text. When it throws, this version has failed, as with <see cref="Failed"/>. It comes again with the text of another version, when one fails or your team takes it back: begin anew then.</param>
+        /// <param name="gone">There is no text, or no more: the game does without it until the next start.</param>
+        public void UseText(string name, Action<string> use, Action gone)
+        {
+            Add(name, null, use, gone);
+        }
+
+        void Add(string name, Action<WasmBehaviour> prepare, Action<string> use, Action gone)
+        {
             var one = new One
             {
                 Name = name,
                 Prepare = prepare,
+                Text = use,
                 Gone = gone,
             };
             all.Add(one);
@@ -121,8 +140,8 @@ namespace LiveGame
 
         void Start()
         {
-            hasStarted = true;
             Look();
+            hasStarted = true;
             // With what this phone knows already. Nobody waits for the server but at the first start.
             foreach (One one in all.ToArray())
                 Begin(one);
@@ -141,10 +160,38 @@ namespace LiveGame
             if (isAsking)
                 return;
             isAsking = true;
-            var file = new Small();
-            var request = new UnityWebRequest(Address + "live.json", "GET", file, null)
+            Get("live.json", 100000, 10, (file, why) =>
             {
-                timeout = 10,
+                isAsking = false;
+                if (file == null)
+                    Debug.LogWarning("live.json did not come, and what this phone knows goes on: " + why);
+                else if (!Live.Follow(Encoding.UTF8.GetString(file)))
+                    Debug.LogWarning("live.json is no plan, and what this phone knows goes on");
+                // Start does it by itself when nothing could be asked.
+                if (!hasStarted)
+                    return;
+                foreach (One one in all.ToArray())
+                    if (one.IsGone)
+                        continue;
+                    else if (one.Plugin == null && !one.HasText)
+                        Begin(one);
+                    // A newer version waits for the next start. Off, or taken back, is now.
+                    else if (Live.Choose(one.Name, one.Tried) == null || !Live.Names(one.Name, one.Line.version))
+                    {
+                        if (one.Plugin != null)
+                            Destroy(one.Plugin);
+                        Begin(one);
+                    }
+            });
+        }
+
+        // Asks the server for a file with so many bytes at most. done gets them, or null and why not.
+        void Get(string name, int most, int seconds, Action<byte[], string> done)
+        {
+            var file = new Small(most);
+            var request = new UnityWebRequest(Address + name, "GET", file, null)
+            {
+                timeout = seconds,
                 redirectLimit = 0,
             };
             UnityWebRequestAsyncOperation sent;
@@ -155,35 +202,18 @@ namespace LiveGame
             // Unity refuses http:// in a build.
             catch (InvalidOperationException e)
             {
-                Debug.LogWarning("live.json: " + e.Message);
                 request.Dispose();
-                isAsking = false;
+                done(null, e.Message);
                 return;
             }
-            sent.completed += done =>
+            sent.completed += x =>
             {
                 bool isGood = request.result == UnityWebRequest.Result.Success;
                 string why = request.error;
                 request.Dispose();
-                isAsking = false;
                 // The scene can be gone.
-                if (this == null)
-                    return;
-                if (!isGood)
-                    Debug.LogWarning("live.json did not come, and what this phone knows goes on: " + why);
-                else if (!Live.Follow(Encoding.UTF8.GetString(file.Bytes)))
-                    Debug.LogWarning("live.json is no plan, and what this phone knows goes on");
-                foreach (One one in all.ToArray())
-                    if (one.IsGone)
-                        continue;
-                    else if (one.Plugin == null)
-                        Begin(one);
-                    // A newer version waits for the next start. Off, or taken back, is now.
-                    else if (Live.Choose(one.Name, one.Tried) == null || !Live.Names(one.Name, one.Line.version))
-                    {
-                        Destroy(one.Plugin);
-                        Begin(one);
-                    }
+                if (this != null)
+                    done(isGood ? file.Bytes : null, why);
             };
         }
 
@@ -191,12 +221,25 @@ namespace LiveGame
         {
             one.Error = null;
             one.Frames = 0;
+            one.HasText = false;
             one.Line = Live.Choose(one.Name, one.Tried);
+            // Another text than the one that is on its way.
+            if (one.Line?.sha256 != one.Asks)
+                one.Asks = null;
             if (one.Line == null)
             {
                 // The first start of all: the answer is on its way.
                 if (Live.IsThere || !isAsking)
                     Leave(one);
+                return;
+            }
+            if (one.Text != null)
+            {
+                string wants = one.Line.Lacks(Known(), (from, name, type) => false);
+                if (wants == null)
+                    Fetch(one);
+                else
+                    Pass(one, wants);
                 return;
             }
             var plugin = one.Plugin = gameObject.AddComponent<WasmBehaviour>();
@@ -232,7 +275,15 @@ namespace LiveGame
             );
             if (lacks == null)
                 return;
-            // Nothing went wrong: this version is for a newer app. No download, no report, and it does not count as failed.
+            // Destroyed only at the end of the frame, and its Start would load the file.
+            plugin.enabled = false;
+            Destroy(plugin);
+            Pass(one, lacks);
+        }
+
+        // Nothing went wrong: this version is for a newer app. No download, no report, and it does not count as failed.
+        void Pass(One one, string lacks)
+        {
             Debug.Log(
                 one.Line.file
                     + " wants \""
@@ -240,10 +291,126 @@ namespace LiveGame
                     + "\", which this app does not have: the version before runs, or none"
             );
             one.Tried.Add(one.Line.version);
-            // Destroyed only at the end of the frame, and its Start would load the file.
-            plugin.enabled = false;
-            Destroy(plugin);
             Begin(one);
+        }
+
+        string PlaceOf(One one)
+        {
+            return Path.Combine(Application.persistentDataPath, "live-" + one.Name + ".");
+        }
+
+        // The text from this phone or from the server. A file cut off, another one under this name, and one that somebody changed on the phone have another sum than the plan says.
+        void Fetch(One one)
+        {
+            if (!IsSigned(one))
+            {
+                Lost(one, "the key of this app did not sign it, or the app lacks the tick Signed modules");
+                return;
+            }
+            string trial = "trial." + one.Name;
+            if (PlayerPrefs.GetString("live." + trial, null) == one.Line.version + "")
+            {
+                Keep(trial, "");
+                string died = ": version " + one.Line.version + " ended the last time. The next start tries it again";
+                Debug.LogError(one.Line.file + died);
+                Broke(one, died, true);
+                return;
+            }
+            byte[] kept = null;
+            try
+            {
+                if (File.Exists(PlaceOf(one) + one.Line.version))
+                    kept = File.ReadAllBytes(PlaceOf(one) + one.Line.version);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            if (kept != null && one.Line.Is(kept))
+            {
+                Give(one, kept);
+                return;
+            }
+            string sum = one.Line.sha256;
+            if (one.Asks == sum)
+                return;
+            one.Asks = sum;
+            Get(one.Line.file, one.Line.bytes, 60, (file, why) =>
+            {
+                if (one.Asks != sum)
+                    return;
+                one.Asks = null;
+                if (file == null)
+                    Lost(one, why);
+                else if (!one.Line.Is(file))
+                    Lost(one, "its " + file.Length + " bytes are not the " + one.Line.bytes + " that live.json names");
+                else
+                {
+                    // When the app ends in it, the next start finds this word.
+                    Keep(trial, one.Line.version + "");
+                    Give(one, file);
+                    Keep(trial, "");
+                    if (one.Error == null)
+                        Store(one, file);
+                }
+            });
+        }
+
+        bool IsSigned(One one)
+        {
+            if (PublicKey.Length == 0)
+                return true;
+#if WASM_SIGNATURES
+            try
+            {
+                byte[] said = Encoding.UTF8.GetBytes(one.Name + "/" + one.Line.version + " " + one.Line.sha256);
+                return Ed25519.Check(
+                    Convert.FromBase64String(PublicKey),
+                    Convert.FromBase64String(one.Line.signature ?? ""),
+                    said,
+                    said.Length
+                );
+            }
+            catch (FormatException) { }
+#endif
+            return false;
+        }
+
+        void Give(One one, byte[] file)
+        {
+            one.HasText = true;
+            try
+            {
+                one.Text(Encoding.UTF8.GetString(file));
+            }
+            catch (Exception e)
+            {
+                Failed(one.Name, e);
+            }
+        }
+
+        // For the starts without a network. What the plan does not name any more goes.
+        void Store(One one, byte[] file)
+        {
+            try
+            {
+                foreach (string old in Directory.GetFiles(Application.persistentDataPath, "live-" + one.Name + ".*"))
+                    if (
+                        !int.TryParse(Path.GetExtension(old).TrimStart('.'), out int version)
+                        || !Live.Names(one.Name, version)
+                    )
+                        File.Delete(old);
+                File.WriteAllBytes(PlaceOf(one) + one.Line.version, file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning(one.Line.file + ": could not keep it, so the next start loads it again: " + e.Message);
+            }
+        }
+
+        // It did not come, or it is not the right one. That is no fault of the version.
+        void Lost(One one, string why)
+        {
+            string error = one.Line.file + ": could not load it: " + why;
+            Debug.LogError(error);
+            Broke(one, error, false);
         }
 
         // A limit of the plan, such as "MemoryMegabytes 8": a field of the component, or of its HttpRules or Sockets. publish.mjs has the same names. One never changes its meaning, and a later plan may have some that this app does not know.
@@ -371,23 +538,45 @@ namespace LiveGame
                         // A file that did not come, or that is not the right one, is no fault of the version.
                         Broke(one, one.Error, !one.Error.Contains(": could not load it"));
                 }
+                else if (one.HasText && one.Error != null)
+                    Broke(one, one.Error, true);
         }
 
-        /// <summary>A call of your game into this plugin threw. The version before takes its place, or none.</summary>
+        /// <summary>A call of your game into this plugin or script threw. The version before takes its place, or none.</summary>
         public void Failed(string name, Exception e)
         {
             One one = all.Find(x => x.Name == name);
-            if (one?.Plugin == null)
+            if (one == null || one.Plugin == null && !one.HasText)
                 return;
-            string text = ": " + e.GetType().Name + ": ";
-            if (e is WasmTrap trap)
+            string text = e.GetType().Name + ": ",
+                calls = "";
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+            if (e is ScriptError script)
             {
-                text = ": " + trap.Kind + ": " + trap.Message;
+                // "prices:2:8: TypeError: ...": of that the kind goes into a report, and never the words behind it.
+                string[] said = script.Message.Split(new[] { ": " }, 3, StringSplitOptions.None);
+                bool isKind = said.Length == 3 && said[1].EndsWith("Error", StringComparison.Ordinal);
+                text = (isKind ? said[1] : "Error") + ": ";
+                // Lua writes a place behind a tab, and the others as a report has it.
+                calls = "\n" + script.Calls.Replace("\n\t", "\n    at ");
+            }
+#endif
+            // A script that was stopped has the reason in its error.
+            if ((e as WasmTrap ?? e.InnerException as WasmTrap) is WasmTrap trap)
+            {
+                text = trap.Kind + ": " + trap.Message;
 #if !WASM_NO_TRACES
-                text += "\n" + trap.Calls;
+                calls = "\n" + trap.Calls;
 #endif
             }
-            Broke(one, text, true);
+            if (one.Plugin != null)
+                Broke(one, ": " + text + calls, true);
+            // In the next frame: a script may be in the middle of its work now.
+            else if (one.Error == null)
+            {
+                Debug.LogError(one.Line.file + ": " + (calls == "" ? e.ToString() : e.Message + calls));
+                one.Error = ": " + text + calls;
+            }
         }
 
         void Broke(One one, string error, bool hasRun)
@@ -397,7 +586,8 @@ namespace LiveGame
             if (hasRun)
                 Live.Failed(one.Name, version);
             Tell(one, version, error);
-            Destroy(one.Plugin);
+            if (one.Plugin != null)
+                Destroy(one.Plugin);
             one.Plugin = null;
             Begin(one);
         }
@@ -433,7 +623,7 @@ namespace LiveGame
                 var request = new UnityWebRequest(
                     Reports,
                     "POST",
-                    new Small(),
+                    new Small(100000),
                     new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(failure)))
                 )
                 {
@@ -449,10 +639,16 @@ namespace LiveGame
             }
         }
 
-        // Ends an answer without an end.
+        // Ends an answer that is longer than it may be, or without an end.
         sealed class Small : DownloadHandlerScript
         {
             readonly MemoryStream all = new MemoryStream();
+            readonly int most;
+
+            public Small(int most)
+            {
+                this.most = most;
+            }
 
             public byte[] Bytes
             {
@@ -462,7 +658,7 @@ namespace LiveGame
             protected override bool ReceiveData(byte[] data, int length)
             {
                 all.Write(data, 0, length);
-                return all.Length <= 100000;
+                return all.Length <= most;
             }
         }
     }

@@ -1,4 +1,4 @@
-// What live.json of your server says, and what this phone makes of it: which version of a plugin it runs, or none. It knows nothing of Unity. docs/live-game.md
+// What live.json of your server says, and what this phone makes of it: which version of a plugin or a text it runs, or none. It knows nothing of Unity. docs/live-game.md
 #nullable disable
 using System;
 using System.Collections.Generic;
@@ -19,7 +19,7 @@ namespace LiveGame
         /// <summary>1. A server that answers with something else in JSON has not switched everything off.</summary>
         public int live;
 
-        /// <summary>No plugin runs. {"off":true} is enough: somebody can write that on a phone, at night.</summary>
+        /// <summary>No plugin runs, and no text. {"off":true} is enough: somebody can write that on a phone, at night.</summary>
         public bool off;
 
         /// <summary>After how many seconds the game asks for this file again. 0: five minutes.</summary>
@@ -27,7 +27,7 @@ namespace LiveGame
         public Line[] plugins = new Line[0];
     }
 
-    /// <summary>One version of a plugin. A phone takes the first line of a name that is for it, whose needs its app has, and that has not failed there. So the version before stands below the new one.</summary>
+    /// <summary>One version of a plugin, or of a text such as a script. A phone takes the first line of a name that is for it, whose needs its app has, and that has not failed there. So the version before stands below the new one.</summary>
     [Serializable]
     public sealed class Line
     {
@@ -39,13 +39,18 @@ namespace LiveGame
         public int percent = 100;
         public bool off;
 
+        /// <summary>Of a text alone: how long its file is, its SHA-256 in small letters, and a signature of "name/version sha256". publish.mjs writes them.</summary>
+        public int bytes;
+        public string sha256 = "",
+            signature = "";
+
         /// <summary>The limits for this version, in place of those of your Prepare: a name of <c>LivePlugins.Set</c> and a number, such as "MemoryMegabytes 8". -1 is no limit. What is not here is as Prepare says. Who can write the plan can raise them.</summary>
         public string[] limits = new string[0];
 
         /// <summary>The servers that this version may ask, in place of <c>Servers</c> of your Prepare. None: as Prepare says. One empty line alone: nobody.</summary>
         public string[] servers = new string[0];
 
-        /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. With --only also words of the phone: app-2.1, ios, android, web or other, and those of <c>LivePlugins.Words</c>. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
+        /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. With --only also words of the phone: app-2.1, from-2.1 for that one and all later ones, ios, android, web or other, and those of <c>LivePlugins.Words</c>. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
         public string[] needs = new string[0];
 
         /// <summary>The first of its needs that this app lacks, or null. "game [method]boss.hit i:" is no need where nobody knows a boss: a plugin that asks for what gives one starts there. One that does not ask needs that function too, and it stands in the list.</summary>
@@ -53,6 +58,7 @@ namespace LiveGame
         /// <param name="gives">Whether the game gives a function: module, name, and its type, or null.</param>
         public string Lacks(string parts, Func<string, string, string, bool> gives)
         {
+            string[] has = parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             // JsonUtility gives none for a plan from before.
             foreach (string one in needs ?? new string[0])
             {
@@ -63,12 +69,36 @@ namespace LiveGame
                     continue;
                 if (
                     words.Length == 1
-                        ? Array.IndexOf(parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), one) < 0
+                        ? Array.IndexOf(has, one) < 0 && !IsFrom(one, has)
                         : words.Length > 3 || !gives(words[0], words[1], words.Length > 2 ? words[2] : null)
                 )
                     return one;
             }
             return null;
+        }
+
+        // from-2.1: whether the app is 2.1 or a later one.
+        static bool IsFrom(string one, string[] has)
+        {
+            string app = Array.Find(has, x => x.StartsWith("app-", StringComparison.Ordinal));
+            if (app == null || !one.StartsWith("from-", StringComparison.Ordinal))
+                return false;
+            Version from = Number(one.Substring(5));
+            return from != null && Number(app.Substring(4)) >= from;
+        }
+
+        // 2.1 is 2.1.0.0, and so is 2.1-beta.
+        static Version Number(string text)
+        {
+            string[] parts = (text.Split('-')[0] + ".0.0.0").Split('.');
+            return Version.TryParse(string.Join(".", parts, 0, 4), out Version number) ? number : null;
+        }
+
+        /// <summary>Whether this is the whole file of this line, and no other one.</summary>
+        public bool Is(byte[] file)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant() == sha256;
         }
     }
 
@@ -263,7 +293,11 @@ namespace LiveGame
                 break;
             }
             for (int i = 1, n = 0; i < lines.Length && n < 5; i++)
-                if (lines[i].StartsWith("    at ", StringComparison.Ordinal))
+                // [C] is the library of Lua, and no place in a script.
+                if (
+                    lines[i].StartsWith("    at ", StringComparison.Ordinal)
+                    && !lines[i].StartsWith("    at [C]", StringComparison.Ordinal)
+                )
                 {
                     string call = Short(lines[i]);
                     if (n++ == 0)

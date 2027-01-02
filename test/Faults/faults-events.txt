@@ -234,3 +234,118 @@ limits: the plan does not say how often the game asks
 samples/live-game/LivePlan.cs
 < plan.lookAgainSeconds > 0 ? plan.lookAgainSeconds : 300
 > plan.lookAgainSeconds > 0 ? 300 : 300
+
+texts: half a file runs
+samples/live-game/LivePlugins.cs
+< else if (!one.Line.Is(file))
+> else if (false)
+
+texts: what somebody changed on the phone runs
+samples/live-game/LivePlugins.cs
+< kept != null && one.Line.Is(kept)
+> kept != null
+
+texts: one without a signature runs in an app with a key
+samples/live-game/LivePlugins.cs
+< if (!IsSigned(one))
+> if (false)
+
+texts: the signature of another version counts
+samples/live-game/LivePlugins.cs
+< one.Name + "/" + one.Line.version + " " + one.Line.sha256
+> one.Name + "/3 " + one.Line.sha256
+
+texts: an error of the game with it is none
+samples/live-game/LivePlugins.cs
+< Failed(one.Name, e); } }
+> } }
+
+texts: who plays gets it again each time the game looks
+samples/live-game/LivePlugins.cs
+< one.Plugin == null && !one.HasText
+> one.Plugin == null
+
+texts: the end of the app in it is not noted
+samples/live-game/LivePlugins.cs
+< Keep(trial, one.Line.version + "");
+> ;
+
+texts: each start looks like the end of the app
+samples/live-game/LivePlugins.cs
+< Give(one, file); Keep(trial, "");
+> Give(one, file);
+
+texts: a version that failed is kept
+samples/live-game/LivePlugins.cs
+< if (one.Error == null) Store(one, file);
+> Store(one, file);
+
+texts: it is asked for twice
+samples/live-game/LivePlugins.cs
+< if (one.Asks == sum) return;
+> ;
+
+texts: it comes though the plan says off meanwhile
+samples/live-game/LivePlugins.cs
+< if (one.Asks != sum) return;
+> ;
+
+texts: a file that did not come counts as a failure
+samples/live-game/LivePlugins.cs
+< Broke(one, error, false);
+> Broke(one, error, true);
+
+texts: the version before begins in the middle of the one that fails
+samples/live-game/LivePlugins.cs
+< if (one.Plugin != null) Broke(one, ": " + text + calls, true);
+> if (true) Broke(one, ": " + text + calls, true);
+
+texts: a report has the words of a script
+samples/live-game/LivePlugins.cs
+< text = (isKind ? said[1] : "Error") + ": ";
+> text = script.Message;
+
+texts: a report says no reason of a script that was stopped
+samples/live-game/LivePlugins.cs
+< (e as WasmTrap ?? e.InnerException as WasmTrap)
+> (e as WasmTrap)
+
+texts: a report has no place in the script
+samples/live-game/LivePlugins.cs
+< script.Calls.Replace(
+> "".Replace(
+
+texts: an answer may be longer than the plan says
+samples/live-game/LivePlugins.cs
+< return all.Length <= most;
+> return all.Length <= 100000;
+
+texts: old versions stay on the phone
+samples/live-game/LivePlugins.cs
+< File.Delete(old);
+> ;
+
+texts: an app that cannot ask says so twice
+samples/live-game/LivePlugins.cs
+< if (!hasStarted) return;
+> ;
+
+texts: from-2.1 is 2.1 alone
+samples/live-game/LivePlan.cs
+< Number(app.Substring(4)) >= from
+> Number(app.Substring(4)) == from
+
+texts: from-2.1 is not 2.1
+samples/live-game/LivePlan.cs
+< Number(app.Substring(4)) >= from
+> Number(app.Substring(4)) > from
+
+texts: TypeScript stays TypeScript
+samples/live-game/publish.mjs
+< /\.ts(\.txt)?$/i.test(module)
+> false
+
+texts: an engine gets a script of another language
+samples/live-game/publish.mjs
+< mine.length && path.extname(mine[0].file) !== end
+> false
