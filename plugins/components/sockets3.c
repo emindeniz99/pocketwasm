@@ -504,7 +504,7 @@ T_(TCP "listen") void *tcpListen(Socket *s) {
 	return result;
 }
 
-// ---- options. What the program said is what it reads: a phone may round it, and Unity's library does not know the three times of keep-alive.
+// ---- options. What the program said is what it reads: a phone may round it. Unity's library knows neither the three times of keep-alive nor the hops of version 6, and then the system keeps its own.
 
 enum { KEEP = 1, IDLE, INTERVAL, COUNT, HOPS, SENDS, RECEIVES };
 static const i64 SECOND = 1000000000;
@@ -513,7 +513,7 @@ static void *set(Socket *s, int which, u64 value, u32 most) {
 	if (s->state == CLOSED) return fails(STATE, 4);
 	s->options[which] = value > most ? most : value;
 	int r = doorSetting(s->id, which, s->options[which]);
-	return which >= IDLE && which <= COUNT ? fine() : came(r);
+	return r == -10042 ? fine() : came(r);
 }
 static int get(Socket *s, int which, int usual) {
 	if (s->options[which] >= 0) return s->options[which];

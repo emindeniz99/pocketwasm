@@ -34,9 +34,10 @@ try {
 		if (asks(new RegExp(`^wasi:(${known}|http)/.*@0\\.3\\.`))) more.add("wasi3");
 		if (asks(/^wasi:http\/(?!incoming).*@0\.2\./)) more.add("wasi2http");
 		if (asks(/^wasi:http\/.*@0\.3\./)) more.add("wasi2http").add("http3");
+		if (asks(/^wasi:sockets\/.*@0\.3\./)) more.add("sockets3");
 		if (more.has("wasi2http")) more.delete("wasi2");
 		if (more.size === plugins.length && plugins.every(p => more.has(p))) break;
-		plugins = ["wasi2", "wasi2http", "wasi3", "http3"].filter(p => more.has(p));
+		plugins = ["wasi2", "wasi2http", "wasi3", "http3", "sockets3"].filter(p => more.has(p));
 	}
 	if (isKnown) convert("--known");
 	const file = readFileSync(work + "/out.wasm"), result = key ? sign(crypto.createPrivateKey(readFileSync(key)), name, version, file) : about(name, version, file);
@@ -44,7 +45,7 @@ try {
 
 	const has = x => imports.some(i => i.module === x);
 	const ofInterface = {};
-	for (const i of imports) if (!["app", "http", "component", "stacks-1"].includes(i.module)) (ofInterface[i.module] ??= []).push(i.name);
+	for (const i of imports) if (!["app", "http", "sockets", "component", "stacks-1"].includes(i.module)) (ofInterface[i.module] ??= []).push(i.name);
 	const keys = Object.fromEntries(["store", "atomics", "batch"].flatMap(x => ["", "2"].map(n => [`wasi:keyvalue/${x}@0.2.0-draft${n}`, "WasiKeyValue.cs"])));
 	// They give their functions to ConvertedComponent.cs, so a game without it has to give these itself.
 	const small = isKnown ? {} : { "wasi:config/store@0.2.0-rc.1": "WasiConfig.cs", "wasi:logging/logging@0.1.0-draft": "WasiLogging.cs", ...keys };
@@ -55,6 +56,7 @@ try {
 	const needs = [...new Set(Object.keys(ofInterface).map(x => small[x])), !isKnown && "ConvertedComponent.cs"].filter(Boolean);
 	console.log(`C# beside the core: ${needs.join(", ") || "none"}`);
 	if (has("http")) console.log("it can ask servers: any over https, or only those that the game lists, in Servers of the Unity component or HttpRules.Hosts");
+	if (has("sockets")) console.log("it can connect to servers: the app needs the tick Sockets, and the same list says to which");
 	for (const x of game) console.log(`the game gives ${x || "of its own"}: ${[...new Set(ofInterface[x])].join(", ")}`);
 	if (nobody.length) console.log(`nobody gives ${nobody.join(", ")}: set MissingFunctionsTrap, or give them`);
 } catch (error) {

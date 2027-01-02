@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url)), above = dirname(here), names = ["join", "wasi2", "wasi2http", "wasi3", "http3"];
+const here = dirname(fileURLToPath(import.meta.url)), above = dirname(here), names = ["join", "wasi2", "wasi2http", "wasi3", "http3", "sockets3"];
 const told = () => Object.fromEntries(readFileSync(join(here, "made.txt"), "utf8").trim().split(/\r?\n/).map(line => [line.slice(0, line.indexOf(" ")), line.slice(line.indexOf(" ") + 1)]));
 // Git may have written the lines as Windows ends them.
 function sum() {
