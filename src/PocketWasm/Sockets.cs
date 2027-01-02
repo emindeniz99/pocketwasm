@@ -31,9 +31,10 @@ namespace PocketWasm
         {
             public Socket Socket;
 
-            // A connection of TCP, and not UDP or what listens.
+            // IsStream: a connection of TCP, and not UDP or what listens. IsDeaf: the program reads no more.
             public bool IsStream,
-                IsConnecting;
+                IsConnecting,
+                IsDeaf;
 
             // Why a connection is over. The system says it once.
             public int Error;
@@ -120,6 +121,9 @@ namespace PocketWasm
                         return Refuse("the server " + to, SocketError.AccessDenied);
                     one.Error = 0;
                     one.IsConnecting = one.IsStream;
+                    // Unity's library knows neither address of a connection that began without a place of its own and was not there at once.
+                    if (one.IsStream && s.LocalEndPoint == null)
+                        s.Bind(Any(s));
                     s.Connect(to);
                     one.IsConnecting = false;
                     return 0;
@@ -148,6 +152,8 @@ namespace PocketWasm
                     if ((uint)c.Int(1) > 2)
                         return -(int)SocketError.InvalidArgument;
                     s.Shutdown((SocketShutdown)c.Int(1));
+                    // Systems do not agree what one reads then. Unity's library calls it an error.
+                    one.IsDeaf |= c.Int(1) != 1;
                     return 0;
                 case 6:
                     Close(one);
@@ -330,7 +336,7 @@ namespace PocketWasm
         // Why a connection of TCP is over, or 0. A look at what came says it: the option "Error" gives the number of the system in Unity's library.
         int Failed(One one, bool isThrough)
         {
-            if (!one.IsStream || one.Error != 0)
+            if (!one.IsStream || one.IsDeaf || one.Error != 0)
                 return one.Error;
             one.Socket.Receive(piece, 0, 1, SocketFlags.Peek, out SocketError e);
             return e == SocketError.Success || e == SocketError.Shutdown || e == SocketError.NotConnected && !isThrough
@@ -392,7 +398,7 @@ namespace PocketWasm
                 c.Memory.Check(c.Int(3), c.Int(4));
             if (one.IsStream)
             {
-                if (one.Error != 0)
+                if (one.Error != 0 || one.IsDeaf)
                     return one.Error;
                 count = one.Socket.Receive(piece, 0, Math.Min(room, piece.Length), SocketFlags.None, out SocketError e);
                 if (e != SocketError.Success)
@@ -402,10 +408,7 @@ namespace PocketWasm
             {
                 if (!one.Socket.Poll(0, SelectMode.SelectRead))
                     return NotNow;
-                EndPoint from = new IPEndPoint(
-                    one.Socket.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any,
-                    0
-                );
+                EndPoint from = Any(one.Socket);
                 count = Math.Min(room, one.Socket.ReceiveFrom(piece, 0, piece.Length, SocketFlags.None, ref from));
                 var its = (IPEndPoint)from;
                 if (!Allows(its))
@@ -514,6 +517,11 @@ namespace PocketWasm
                     : new IPAddress(a.Slice(2, 16), (uint)(a[18] << 24 | a[19] << 16 | a[20] << 8 | a[21])),
                 a[0] << 8 | a[1]
             );
+        }
+
+        static IPEndPoint Any(Socket s)
+        {
+            return new IPEndPoint(s.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any, 0);
         }
 
         static byte[] Bytes(IPAddress a, int port)
