@@ -458,10 +458,12 @@ static class JoinDoor
             Hand(one, Plus(i).Bytes());
         check(one.Call("call", 7, stands) == 1 && one.Memory.ReadInt(60) == 5, "the one goes on with its own code");
         check(one.Call("leave", 0) == 1, "and its module goes");
+        long other = Hand(one, Plus(1).Bytes());
         check(
-            one.Call("call", 7, unbegun) == 0 && one.Call("call", 7, unbegun) == 1 && one.Memory.ReadInt(60) == 4,
-            "the other one begins with its own"
+            one.Call("call", 7, unbegun) == 0 && one.Call("leave", other) == 1,
+            "the other one begins, and keeps no module but its own"
         );
+        check(one.Call("call", 7, unbegun) == 1 && one.Memory.ReadInt(60) == 4, "and goes on with its own code");
         check(one.Call("leave", 0) == 0, "and its module goes too");
     }
 #endif
