@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2027-01-02
+
+- [A connection that stays open](2027-01-02-a-connection-that-stays-open.md)
+
 ## 2027-01-01
 
 - [A stranger tries the website for an evening](2027-01-01-a-stranger-tries-the-website.md)
