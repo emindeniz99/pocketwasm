@@ -71,7 +71,7 @@ An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#
 
 ## Answers that come later
 
-A method of your class that gives a `Task<T>` is a question to the player or the server. JavaScript and Python write `await game.ask("Heal?", ["yes", "no"])`, in Lua the plain call waits. The game goes on meanwhile, and sets the result of the task when the player has pressed. `scripts.Update()` in each frame then takes the script on.
+A method of your class that gives a `Task<T>` is a question to the player or the server. TypeScript, JavaScript and Python write `await game.ask("Heal?", ["yes", "no"])`, in Lua the plain call waits. The game goes on meanwhile, and sets the result of the task when the player has pressed. `scripts.Update()` in each frame then takes the script on.
 
 **Answers come in the order of the questions,** as many in one `Update` as have used the steps of one call, the store's `Fuel`. The others come in the next frames. An answer that begins always gets the steps of a whole call, so a frame can have up to twice as many.
 
@@ -98,14 +98,15 @@ public sealed partial class Buttons
 }
 ```
 
-```js
-const functions = new Map()
+```ts
+type Happens = (...values: any[]) => void
+const functions = new Map<number, Happens>()
 let last = 0
-const on = f => { functions.set(++last, f); return last }
-const off = number => functions.delete(number)
-globalThis.fire = (number, ...values) => functions.get(number)?.(...values)
+const on = (f: Happens) => { functions.set(++last, f); return last }
+const off = (number: number) => functions.delete(number)
+function fire(number: number, ...values: any[]) { functions.get(number)?.(...values) }
 
-buttons.onPress('buy', on(name => console.log(name + ' was pressed')))
+buttons.onPress('buy', on((name: string) => console.log(name + ' was pressed')))
 ```
 
 ```lua
@@ -132,7 +133,7 @@ buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 
 TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
 
-**TypeScript runs as it is.** Unity makes JavaScript of each `.ts` file in the project, and so do [tools/run](../tools/run/README.md) and [tools/live](../unity/script-games.md#change-a-game-while-it-plays). They take the types away and check nothing, and each line stays where it is. [The page to try scripts](../tools/page/README.md) does it with the compiler of TypeScript, and shows wrong types. A script is one file, without `import` and `export`: [what else is more than a type](../tools/typescript/README.md#what-cannot-be-taken-away). Your server needs JavaScript: [*Write Scripts For Upload*](new-version.md#look-before-you-upload) makes it.
+**TypeScript runs as it is.** Unity makes JavaScript of each `.ts` file in the project, and so do [tools/run](../tools/run/README.md) and [tools/live](../unity/script-games.md#change-a-game-while-it-plays). They take the types away and check nothing, and each line stays where it is. [The page to try scripts](../tools/page/README.md) does it with the compiler of TypeScript, and shows wrong types. A script is one file, without `import` and `export`: [what else is more than a type](../tools/typescript/README.md#what-cannot-be-taken-away). Your server needs JavaScript: [two ways to make it](../unity/first-script.md#from-your-server).
 
 **An editor for TypeScript and JavaScript reads the files beside a `tsconfig.json`.** Unity writes one into the folder when there is none, and never touches it again. In one of your own, `"strict": true` is what warns of a call that an old app lacks, and `"lib": ["es2022"]` takes the types of a browser away: with them, a class that scripts begin with as `name` or `event` stands there already.
 
@@ -176,7 +177,7 @@ public sealed partial class Stage
 }
 ```
 
-```js
+```ts
 async function solve() {
   for (let i = 0; i < 100000; i++) {
     if (i % 1000 == 0) await stage.nextFrame()

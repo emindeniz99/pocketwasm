@@ -286,12 +286,12 @@ static partial class Program
         Is("no word of an error", Said().Contains("error: w.js"), false);
     }
 
-    // What the guide shows for the world.
+    // What the guide shows for the world, without its types.
     static void Guide()
     {
         New(null);
-        string code = Text("guide").Split("```js\n").Single(part => part.StartsWith("world.material"));
-        Is("the lines of the guide", Do("script", "guide.js", code.Substring(0, code.IndexOf("```"))).ok, true);
+        string code = Text("guide").Split("```ts\n").Single(part => part.StartsWith("world.material"));
+        Is("the lines of the guide", Do("script", "guide.js", code.Substring(0, code.IndexOf("```")).Replace(": string", "").Replace(": number", "")).ok, true);
         Frames(60);
         Is("six boxes", Run("world.below(9).length") + Run("world.still()"), "6true");
         Tap(0, 3);

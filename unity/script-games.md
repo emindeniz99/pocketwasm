@@ -30,7 +30,7 @@ You need a clone of the repository and Node 18 or later. In the folder of your s
 node $WASM/tools/live/live.mjs serve arena.js board.lua
 ```
 
-Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it. A file that ends in `.ts` loses its types on the way.
+Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it. A file that ends in `.ts` loses its types on the way, so write your own game in TypeScript: your editor knows all that `stage` has.
 
 **The Console says that http is not allowed?** Set *Project Settings > Player > Other Settings > Allow downloads over HTTP* to *Allowed In Development Builds*.
 
@@ -59,7 +59,9 @@ $live lines                         # what the game printed, and its errors
 
 ## Write a game
 
-```js
+In TypeScript, as `chest.ts`. [Unity takes the types away](first-script.md#from-your-server), and the same without them is JavaScript:
+
+```ts
 stage.view(100, 100)                      // the screen shows this much at least. 0, 0 is the middle
 
 function start() {                        // a new game
@@ -70,7 +72,7 @@ function build() {                        // after start, and again after each c
   chest = stage.add('box', 0, 0, 20, 15, 'brown')
   stage.count(gold, state.gold)
 }
-function touch(what, x, y, thing) {       // "down", "up", "press" of a button, "drop"
+function touch(what: string, x: number, y: number, thing: number) {   // "down", "up", "press" of a button, "drop"
   if (what !== 'down' || thing !== chest) return
   state.gold += 5
   stage.count(gold, state.gold)
@@ -78,7 +80,7 @@ function touch(what, x, y, thing) {       // "down", "up", "press" of a button, 
   stage.rise('+5', x, y, 'yellow')
   stage.sound(500, 1200, 0.1)
 }
-let gold, chest
+let gold: number, chest: number
 ```
 
 There are two more functions: `frame(seconds)` in each frame, and `arrived(thing)` when a way has ended. Leave out what you do not need.
@@ -96,7 +98,7 @@ There are two more functions: `frame(seconds)` in each frame, and `arrived(thing
 
 `world` stands beside `stage`. Unity's own physics lets the things fall, and your script has the rules:
 
-```js
+```ts
 world.material('wood', '#dba76a', 'wood')             // a name, a colour and a look: plain, wood, stone, glass, metal
 world.material('iron', '#3b4254', 'metal', 7)         // seven times as heavy
 function build() {
@@ -104,7 +106,7 @@ function build() {
   world.add('box', 0, -0.5, 0, 6, 1, 6, 'wood', 0, true)   // the table. true: it stays where it is
   for (let i = 0; i < 6; i++) world.group(world.add('box', 0, i + 0.5, 0, 1, 1, 1, 'wood'), 'tower')
 }
-function touch(what, x, y) {
+function touch(what: string, x: number, y: number) {
   if (what !== 'up') return
   const [, toX, toY, toZ] = world.under(x, y), [eyeX, eyeY, eyeZ] = world.eye()   // what lies under the finger
   const ball = world.add('ball', eyeX, eyeY - 1, eyeZ, 0.9, 0.9, 0.9, 'iron')

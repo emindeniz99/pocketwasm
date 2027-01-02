@@ -62,8 +62,8 @@ At the start: `var repairs = new Repairs(Marks.Price, Marks.Open);` with all mar
 
 A global function of the script, and its name. It calls the function that it repairs, and gets the code of the app:
 
-```js
-function price(item, level) { return Math.max(1, shop.price(item, level)); }
+```ts
+function price(item: Item, level: number): number { return Math.max(1, shop.price(item, level)); }
 repairs.add("Shop.Price", "price");
 ```
 

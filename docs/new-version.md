@@ -26,7 +26,7 @@ Do not run the text of version 2 in the engine of version 1. JavaScript stops at
 
 ## The first four steps
 
-This goes on in the folder of [Classes of the game, in JavaScript and Lua](scripts.md#classes-of-the-game-in-javascript-and-lua), with its `quickjs.wasm` and its project file:
+This goes on in the folder of [Classes of the game, in TypeScript and Lua](scripts.md#classes-of-the-game-in-typescript-and-lua), with its `quickjs.wasm` and its project file:
 
 ```sh run
 dotnet new console -o week
@@ -53,7 +53,7 @@ public sealed partial class Game
 
 Version 1 counts visits and asks the player something:
 
-```js week/event1.js
+```ts week/event1.ts
 let state = { visits: 40 }
 function save() { return state }
 async function visit() {
@@ -65,21 +65,29 @@ async function visit() {
 
 Version 2 also counts keys. `load` keeps its own beginning for what version 1 did not know:
 
-```js week/event2.js
+```ts week/event2.ts
 let state = { visits: 0, keys: 3 }
 function save() { return state }
-function load(old) { state = { ...state, ...old } }
+function load(old: Partial<typeof state>) { state = { ...state, ...old } }
 async function visit() {
   state.visits++
   game.log(`version 2 at visit ${state.visits} with ${state.keys} keys`)
 }
 ```
 
-Version 3 has a mistake:
+Version 3 has a mistake. An editor that [knows the class](script-host.md#in-an-editor) marks it, and somebody sent it all the same:
 
-```js week/event3.js
+```ts week/event3.ts
 let state = { visits: 0, keys: 3 }
 gmae.log('version 3')
+```
+
+The server sends JavaScript, [the scripts without their types](../unity/first-script.md#from-your-server):
+
+```sh run
+for one in 1 2 3; do
+  node -p 'require("module").stripTypeScriptTypes(require("fs").readFileSync("week/event'$one'.ts", "utf8"))' > week/event$one.js
+done
 ```
 
 The game changes from one to the next. When the new one fails, the old one stays:

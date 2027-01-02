@@ -46,7 +46,7 @@ unity/MAC.md | unity/Trial/make.sh ~/wasm-trial/project | needs a Mac with Unity
 unity/MAC.md | ONLY=engines WITH_PYTHON=1 | builds Python, 500 MB, for a project that needs a Mac
 unity/first-plugin.md | __attribute__((export_name("app_event"))) | a line more for the file above; unity/Check/Program.cs says each number to such a module
 unity/first-plugin.md | #[no_mangle] pub unsafe extern "C" fn app_event | the same in Rust
-unity/first-script.md | the shop is open, you have 100 gold | Cases.cs plays the page and looks for these lines, in JavaScript and Lua
+unity/first-script.md | the shop is open, you have 100 gold | Cases.cs plays the page and looks for these lines, in TypeScript, JavaScript, Lua and Python
 unity/first-script.md | void OnApplicationPause(bool pauses) | test/Guests/Scripted.cs runs its text, and those for Lua and Python, with and without the function
 docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of the next block, in short
 unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/script-games | needs a Mac with Unity
@@ -112,9 +112,9 @@ docs/live-game.md | shop 6: 1 percent. An app without | what publish.mjs prints;
 docs/live-game.md | shop 6 asks before it uses | the same. Printed by hand on 2027-01-01
 docs/live-game.md | shop 6: 100 percent, only for phones | the same
 docs/sql.md | using System; | test/Sql/run.sh takes the class from the page and plays it
-docs/sql.md | const heroes = JSON.parse( | the same
+docs/sql.md | const heroes: { | the same
 docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
-docs/repairs.md | function price(item, level) | the same
+docs/repairs.md | function price(item: Item, level: number) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
 docs/script-host.md | scripts.Seed = 1234; | test/Guests/Scripted.cs sets both, plays three engines twice and compares results and steps
 docs/script-host.md | uint x = 1234; | unity/Check/Program.cs has the same lines, and plays a plugin twice with them in the component

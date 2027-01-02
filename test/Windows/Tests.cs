@@ -432,7 +432,10 @@ globalThis.away = () => windows.picture(w, 'picture', '')
         string block(string first)
         {
             int start = page.IndexOf(first, StringComparison.Ordinal);
-            return page.Substring(start, page.IndexOf("```", start, StringComparison.Ordinal) - start);
+            // Without its types.
+            return page.Substring(start, page.IndexOf("```", start, StringComparison.Ordinal) - start)
+                .Replace(": number", "")
+                .Replace(": string", "");
         }
         Resources.Given.Clear();
         GameObject offer = Prefab("offer-2", "text", "button", "picture");
