@@ -479,6 +479,10 @@ namespace WasmTrial
             TcpListener server = Listens(out int port);
             using (Socket s = Tcp())
             {
+#if UNITY_7000_0_OR_NEWER && UNITY_IOS && !UNITY_EDITOR
+                // SO_NOSIGPIPE: without it the fault write-ends-app ends the trial here.
+                s.SetRawSocketOption(0xFFFF, 0x1022, BitConverter.GetBytes(1));
+#endif
                 s.Connect(new IPEndPoint(IPAddress.Loopback, port));
                 Socket other = server.AcceptSocket();
                 other.LingerState = new LingerOption(true, 0);
@@ -494,12 +498,17 @@ namespace WasmTrial
             server.Stop();
         }
 
-        static SocketError Packet(int bytes, int room)
+        static SocketError Packet(int bytes, int room, AddressFamily family = AddressFamily.InterNetwork)
         {
-            using (var to = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
-            using (var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+            using (var to = new Socket(family, SocketType.Dgram, ProtocolType.Udp))
+            using (var s = new Socket(family, SocketType.Dgram, ProtocolType.Udp))
             {
-                to.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                to.Bind(
+                    new IPEndPoint(
+                        family == AddressFamily.InterNetwork ? IPAddress.Loopback : IPAddress.IPv6Loopback,
+                        0
+                    )
+                );
                 if (room > 0)
                     s.SendBufferSize = room;
                 try
@@ -522,8 +531,26 @@ namespace WasmTrial
 
         static void PacketLost(Look look)
         {
-            SocketError e = Packet(65508, 100000);
-            look.Found(e == SocketError.Success, "a packet of 65508 bytes, one more than there can be: " + e);
+            // One more than there can be, and the 65536 of the official test of WASI, with which it was seen.
+            bool isLost = false;
+            var said = new List<string>();
+            foreach (AddressFamily family in new[] { AddressFamily.InterNetwork, AddressFamily.InterNetworkV6 })
+            foreach (int bytes in new[] { family == AddressFamily.InterNetwork ? 65508 : 65528, 65536 })
+            {
+                SocketError e;
+                try
+                {
+                    e = Packet(bytes, 100000, family);
+                }
+                // A phone without IPv6.
+                catch (SocketException none)
+                {
+                    e = none.SocketErrorCode;
+                }
+                isLost |= e == SocketError.Success;
+                said.Add((family == AddressFamily.InterNetwork ? "IPv4 " : "IPv6 ") + bytes + " " + e);
+            }
+            look.Found(isLost, "packets of more bytes than there can be: " + string.Join(", ", said));
         }
 
         // ---- requests of Unity. A server in this app says when each came
