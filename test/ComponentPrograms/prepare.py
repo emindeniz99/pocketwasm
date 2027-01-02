@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prepare.py: makes components of programs for WASI, and prints the folder with list.txt. For each program a line with tabs: its file, a folder that it wants a copy of, the number it ends with, what it prints, its arguments, its variables, what it reads.
+"""prepare.py: makes components of programs for WASI, and prints the folder with list.txt. For each program a line with tabs: its file, a folder that it wants a copy of, the number it ends with, what it prints, its arguments, its variables, what it reads, and perhaps what a client sends to the place that it prints, and what that client gets.
 All after the number is Base64 of UTF-8, with a comma between two. The programs: the official tests of WASI preview 1 behind the official adapter, so they use WASI 0.2; the official tests of WASI 0.3,
 and some of them without the lines about links; and those of the folder rust, when rustc has the targets
 wasm32-wasip2 and wasm32-wasip3.
@@ -47,8 +47,7 @@ three = out / "three"
 # Why a test of 0.3 is not in the list, by its whole name or the beginning of it. The first line that fits counts, so a new test has one too.
 ELSEWHERE = "test/WasiHttp/run.sh runs it"
 LEFT_OUT = [("http-fields.", ELSEWHERE), ("http-request.", ELSEWHERE), ("http-response.", ELSEWHERE),
-            ("http-service.", "runs nowhere: it is a server, and nothing here calls one"), ("http", "runs nowhere: it is new, and nobody has looked at it"),
-            ("sockets", "runs nowhere: there are no sockets, on purpose, see docs/decisions.md")]
+            ("http-service.", "runs nowhere: it is a server, and nothing here calls one"), ("http", "runs nowhere: it is new, and nobody has looked at it")]
 left = []
 for wasm in sorted(three.glob("*.wasm")):
     why = next((why for start, why in LEFT_OUT if wasm.name.startswith(start)), None)
@@ -56,17 +55,19 @@ for wasm in sorted(three.glob("*.wasm")):
         left.append(f"{wasm.name} {why}")
         continue
     said = json.loads(wasm.with_suffix(".json").read_text()) if wasm.with_suffix(".json").exists() else {}
-    start, code_, reads, prints = {}, 0, "", ""
+    start, code_, reads, prints, talk = {}, 0, "", "", []
     for step in said.get("operations", []):
         if step["type"] == "run": start = step
         elif step["type"] == "wait": code_ = step.get("exit_code", 0)
         elif step["type"] == "write": reads += step["payload"]
         elif step["type"] == "read": prints += ("2:" if step["id"] == "stderr" else "") + step["payload"]
+        elif step["type"] == "connect" and step["protocol_type"] == "tcp": talk = []
+        elif step["type"] in ("send", "recv"): talk.append(step["payload"])
         else: raise SystemExit(f"{wasm}: a kind of test that this script does not know")
     folder = str(three / said["dirs"][0]) if said.get("dirs") else ""
     to = out / ("3-" + wasm.name)
     if not to.exists(): work.append((wasm, to))
-    lines.append("\t".join([to.name, folder, str(code_), code([prints]), code([wasm.name] + start.get("args", [])), code([f"{k}={v}" for k, v in start.get("env", {}).items()]), code([reads])]))
+    lines.append("\t".join([to.name, folder, str(code_), code([prints]), code([wasm.name] + start.get("args", [])), code([f"{k}={v}" for k, v in start.get("env", {}).items()]), code([reads]), code(talk)]))
 
 # ---- the same tests without what they say about links, which are not there: built from their sources
 def without(name, text):
