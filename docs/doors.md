@@ -133,7 +133,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 
 | Function | Types | Gives |
 |---|---|---|
-| `join(at, length)` | `ii:i` | a number for the new module, above 0. It was checked as any other, and its start function has run. **Below 0 it was refused, and nothing changed:** -45 when it is no module that this app can run, or an import is missing, -48 when the limit of memory has no room for it now |
+| `join(at, length)` | `ii:i` | a number for the new module, above 0. It was checked as any other, and its start function has run. **Below 0 it was refused, and nothing changed:** -45 when it is no module that this app can run, or an import is missing, -48 when the limit of memory has no room for it now, or to check it would take too long for its size |
 | `leave(number)` | `i:i` | lets go of a module, and gives for how many that were let go a function still runs or waits: 0 when all are gone. With 0 as the number it only looks again. A number that is none ends the plugin |
 | `error(at, room)` | `ii:i` | the length of the text that says why the last one was refused. So much of it as has room is written there, as UTF-8 |
 
