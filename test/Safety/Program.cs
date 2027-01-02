@@ -1336,7 +1336,7 @@ static class Program
         Stores();
 #if !WASM_NO_JOIN
         Joins();
-        Joined.All(Check);
+        JoinDoor.All(Check);
 #endif
 
         // C# gives all steps that there are and calls back. A place in the code is added to them, so they must not be the highest number: a jump over much code, and then a loop that looks at them.

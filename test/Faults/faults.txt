@@ -742,7 +742,7 @@ Joiner.cs
 
 a joined module of another caller
 Joiner.cs
-< all[id].Caller != c.Caller ||
+< all[id].Caller != caller ||
 > 
 
 a joined module is let go twice
@@ -757,13 +757,13 @@ Store.cs
 
 a refused module stays
 Joiner.cs
-< error = e.Message;\n\t\t\t\tGo(id, store, caller);
+< error = e.Message;\n\t\t\t\tGo(id, store, c.Caller);
 > error = e.Message;
 
 what a start function makes belongs to the joined module
 Joiner.cs
-< internal void Starts() { joining = null; }
-> internal void Starts() { }
+< joining.Starts = true;\n\t\t\tjoining = null;
+> joining.Starts = true;
 
 elements of a joined module stay
 Joiner.cs
@@ -1598,6 +1598,91 @@ Pause.cs
 an exception that leaves a stack leaves it open
 Stacks.cs
 < Resume.Regions = new[] { new Region { To = 1, Pc = 6, At = 1, Reference = true } };
+> 
+
+a full limit ends a module that joins another one
+Joiner.cs
+< || e.Kind == TrapKind.Limit && store.Fuel >= 0
+> 
+
+a join without steps is an answer
+Joiner.cs
+< && store.Fuel >= 0
+> 
+
+what the start function of a joined module runs into is an answer
+Joiner.cs
+< !one.Starts && (
+> (
+
+a join says no module when there is no room
+Joiner.cs
+< return e.Kind == TrapKind.Limit ? NoRoom : NoModule;
+> return NoModule;
+
+a table of a joined module stays counted
+Joiner.cs
+< one.Bytes += 64 + t.Items.Length * 4L;
+> 
+
+the place of a table of a joined module stays taken
+Joiner.cs
+< freeTables.Add(t.Address);
+> 
+
+a variable of a joined module stays counted
+Joiner.cs
+< one.Bytes += 64;
+> 
+
+the place of a variable of a joined module stays taken
+Joiner.cs
+< freeGlobals.Add(at);
+> 
+
+a memory of a joined module stays counted
+Joiner.cs
+< one.Bytes += ((Memory)memories[i]).Counts;
+> ;
+
+a tag of a joined module stays counted
+Externs.cs
+< store.Making(64L);
+> 
+
+a table that a joined module took again is not its own
+Joiner.cs
+< its.Add(at);
+> 
+
+two joined modules get the same place for a variable
+Joiner.cs
+< free.Count--;
+> 
+
+what a joined module joins belongs to that one
+Joiner.cs
+< return c.Caller.Maker;
+> return c.Caller;
+
+leave does not say how many wait
+Joiner.cs
+< return leaving;
+> return 0;
+
+a function of the module wasm of a later day is an error
+Joiner.cs
+< .AddUnknown("wasm")
+> 
+
+a state is saved without the modules that were joined
+Joiner.cs
+< if (Parts > 0)
+> if (false)
+
+a module that left counts for the state
+Joiner.cs
+< all[id].Caller.Parts--;
 > 
 
 the code of a joined module goes while a stack of it stands

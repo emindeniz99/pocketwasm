@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using PocketWasm;
 using static Build;
 
-static class Joined
+static class JoinDoor
 {
     static Action<bool, string> check;
 

@@ -440,6 +440,21 @@ unity/Components/WasmBehaviour.cs
 < !HttpRules.IsServer(one)
 > one == null
 
+unity: no module can join one
+unity/Components/WasmBehaviour.cs
+< if (Joins)
+> if (!Joins)
+
+unity: the switch for joining does nothing
+unity/Components/WasmBehaviour.cs
+< if (Joins) new
+> new
+
+unity: what a module joins has nothing of the game
+unity/Components/WasmBehaviour.cs
+< new Joiner { Imports = Imports }
+> new Joiner()
+
 unity: refused requests write without an end
 unity/Components/WasmBehaviour.cs
 < if (HasLine(why.Length)) Warn("the module may not send this: " + Listed(why));
