@@ -1617,11 +1617,14 @@ static class Program
             {
                 for (; ; System.Threading.Interlocked.Increment(ref ended))
                     using (System.Net.Sockets.Socket one = server.AcceptSocket())
-                    {
-                        var b = new byte[10];
-                        for (int count; (count = one.Receive(b)) > 0; )
-                            one.Send(b, 0, count, System.Net.Sockets.SocketFlags.None);
-                    }
+                        try
+                        {
+                            var b = new byte[10];
+                            for (int count; (count = one.Receive(b)) > 0; )
+                                one.Send(b, 0, count, System.Net.Sockets.SocketFlags.None);
+                        }
+                        // It went without reading its answer.
+                        catch (System.Net.Sockets.SocketException) { }
             }
             catch (System.Net.Sockets.SocketException) { }
         })
