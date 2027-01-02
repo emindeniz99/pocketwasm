@@ -34,13 +34,15 @@ static class Program
         return r;
     }
 
-    // Whether this build can run a program: those for 0.3 need async.
+    // Whether this build can run a program: those for 0.3 need async. They are 3-NAME, and ours rust-NAME-3-HASH.
     static bool Runs(string name)
     {
 #if WASM_NO_ASYNC
         return !name.StartsWith("3-", StringComparison.Ordinal)
-            && !name.StartsWith("rust-hello-3", StringComparison.Ordinal)
-            && !name.StartsWith("rust-forgets-3", StringComparison.Ordinal);
+            && !(
+                name.StartsWith("rust-", StringComparison.Ordinal)
+                && name.IndexOf("-3-", StringComparison.Ordinal) > 0
+            );
 #else
         return true;
 #endif

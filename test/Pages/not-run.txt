@@ -44,6 +44,7 @@ tools/page/README.md | pnpm --dir tools/scripts install | page.yml builds the we
 tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh ~/wasm-trial/project | needs a Mac with Unity
+unity/MAC.md | unity/Trial/phones.py look | needs a Mac with Unity; unity/Trial/phones_test.py plays it with programs that stand for adb, Xcode and Unity
 unity/MAC.md | ONLY=engines WITH_PYTHON=1 | builds Python, 500 MB, for a project that needs a Mac
 unity/first-plugin.md | __attribute__((export_name("app_event"))) | a line more for the file above; unity/Check/Program.cs says each number to such a module
 unity/first-plugin.md | #[no_mangle] pub unsafe extern "C" fn app_event | the same in Rust
