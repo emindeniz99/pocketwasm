@@ -2,7 +2,7 @@
 # check.sh [PART...]: all tests on .NET, as many at a time as there are cores, or some parts of them. Ends with 1 when one fails.
 #   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, and with each two parts together or not, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, whether the app of unity/Trial compiles, what fuzzers kept, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
-#   components  the Component Model, its programs and attacks, wasi:http and the like
+#   components  the Component Model, its programs and attacks, wasi:http, sockets and the like
 #   guests      classes with [Guest]: plugins, one of them for apps of two ages, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   fast        guests once more with quickjs-fast.wasm, the engine with our patch
 #   pages       what the pages show, as somebody who copies it, and the website out of them, with its links
@@ -28,7 +28,7 @@ command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo
 unset PARTS
 # Once for all, before many tests want it at the same time.
 scripts="$here/../tools/scripts"; [ -d "$scripts/node_modules/jz" ] || ! command -v pnpm > /dev/null || pnpm --dir "$scripts" install --frozen-lockfile >&2 || exit 2
-none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS WASM_NO_LOWERED"
+none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS WASM_NO_LOWERED WASM_NO_SOCKETS"
 if part core; then
   start format "$here/../tools/format.sh" -check
   start without "$here/without.sh"; start pairs env JOBS=2 "$here/pairs.sh"
@@ -90,7 +90,7 @@ if part components; then
   start components "$here/Components/run.sh"; start programs "$here/ComponentPrograms/run.sh"
   start components-attack env ONLY=comp PARTS=comp "$here/AttackAround/run.sh"
   start converter "$here/ComponentConverter/run.sh"; start converter-tasks "$here/ComponentConverter/tasks.sh"; start attack-tasks "$here/AttackTasks/run.sh"
-  start http "$here/WasiHttp/run.sh"; start more "$here/WasiMore/run.sh"
+  start http "$here/WasiHttp/run.sh"; start sockets "$here/Sockets/run.sh"; start more "$here/WasiMore/run.sh"
   AFTER=components start components-core env TICKS=WASM_NO_VALIDATOR "$here/Components/run.sh"
   AFTER=components start components-sync env TICKS=WASM_NO_ASYNC "$here/Components/run.sh"; AFTER=programs start programs-sync env TICKS=WASM_NO_ASYNC "$here/ComponentPrograms/run.sh"
   AFTER=components start components-least env TICKS="WASM_NO_ASYNC WASM_NO_VALIDATOR" "$here/Components/run.sh"
