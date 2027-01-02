@@ -49,9 +49,9 @@ What stays different: nobody translates the new bytes, so they have to be what t
 |---|---:|---:|
 | *Tiny* without the part | 186.0 KB | 180.0 KB |
 | with the part as it was | 192.6 | 186.4 |
-| with the finished door, and given by the component | 194.2 | 187.4 |
+| with the finished door, and given by the component | 194.2 | 187.3 |
 
-So 8.2 and 7.4 KB, and not the 4.2 to 6.3 that the table of parts had: that is what *Full* gains, which has some of its code for other parts. A module that never joins one pays with an object at each start. The main loop has not changed.
+So 8.2 and 7.3 KB, and not the 4.2 to 6.3 that the table of parts had: that is what *Full* lost without it, which has some of its code for other parts. *Full* grows by 0.9 and 1.4. A module that never joins one pays with an object at each start. The main loop has not changed.
 
 ## What it gives
 
@@ -63,7 +63,7 @@ The sample language, [300 lines of C](../../samples/joins/tiny.c), as IL2CPP cod
 | `primes(3000)` | 24.6 to 28.6 | 0.55 to 0.56 |
 | `collatz(1000)` | 53.0 to 55.8 | 1.3 to 1.6 |
 
-To translate the three, 373 bytes, check them and join them took 0.38 to 0.43 ms. No phone has run it yet: the part *joining* of the app of `unity/Trial` with `TINY=1` does, and it also makes a new program in each of 1,800 frames.
+To translate the three, 373 bytes, check them and join them took 0.38 to 0.43 ms. The part *joining* of the app of `unity/Trial` with `TINY=1` does the same with the component alone, and then makes a new program in each of 1,800 frames. As a program of il2cpp for Linux, one was read, translated, joined, called and gone in 0.033 ms, and 2,000 of them left 32 bytes. **No phone has run it yet.**
 
 ## What was tried against it
 
