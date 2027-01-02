@@ -1,0 +1,38 @@
+diff --git a/crates/wit-component/src/encoding.rs b/crates/wit-component/src/encoding.rs
+index 6dad0b3..45d91cd 100644
+--- a/crates/wit-component/src/encoding.rs
++++ b/crates/wit-component/src/encoding.rs
+@@ -1519,6 +1519,7 @@ impl<'a> EncodingState<'a> {
+                 for_module,
+                 info,
+                 kind,
++                async_: _,
+             } => self.encode_payload_func(
+                 shims,
+                 for_module,
+@@ -2281,6 +2282,7 @@ impl<'a> EncodingState<'a> {
+             for_module,
+             info,
+             kind,
++            async_,
+         };
+         if shims.shims.get(&shim_kind).is_some() {
+             return Ok(self.materialize_shim_import(shims, &shim_kind));
+@@ -2559,6 +2561,9 @@ enum ShimKind<'a> {
+         info: &'a PayloadInfo,
+         /// Which variation of `{stream|future}.{read|write}` we're emitting.
+         kind: PayloadFuncKind,
++        /// Whether the import was async-lowered, so that a module which
++        /// imports both forms of one built-in gets two shims.
++        async_: bool,
+     },
+     /// A shim used for the `waitable-set.wait` built-in function, which must
+     /// refer to the core module instance's memory to which results will be
+@@ -3041,6 +3046,7 @@ impl<'a> Shims<'a> {
+                 for_module,
+                 info,
+                 kind,
++                async_,
+             },
+             sig: WasmSignature {
+                 params,

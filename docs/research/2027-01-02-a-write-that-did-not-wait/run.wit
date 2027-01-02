@@ -1,0 +1,6 @@
+package a:b;
+
+world w {
+  import f: func() -> stream<u8>;
+  export run: func() -> u32;
+}

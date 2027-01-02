@@ -33,7 +33,7 @@ After the repair no socket was open three seconds after the program let go of th
 
 ## What stays to do
 
-- `plugins/components/build.sh` refuses a source that asks for both ways of one stream. The fault of wasm-tools is not reported yet.
+- `plugins/components/build.sh` refuses a source that asks for both ways of one stream. The fault of wasm-tools is in 1.264.0 and in its `main` of 2026-12-29 (484760a) too, and nobody had reported it by 2027-01-02. [The text for a report](2027-01-02-a-write-that-did-not-wait/report.md) is ready, with the example beside it, and [a change of six lines](2027-01-02-a-write-that-did-not-wait/fix.patch.txt) that repaired it in a build. Their rules want a person to read it, understand it and send it by hand.
 - Whoever joined a program with the plugin of before makes it anew. The apps stay as they are.
 - Three checks of `test/Sockets` were right by luck, and are not any more. A megabyte does not fill each system. What the server sent last came before or after the test stopped to read. And in 22 of 5600 runs the system gave a caller the port that it was calling, so "nobody listens" got a connection with itself.
 - "The other way is open" in `test/Sockets` was wrong once on that iPad. No plugin takes part in that check, so it is another matter, and its cause is not known. The test plays both orders each time now and says what it got.
