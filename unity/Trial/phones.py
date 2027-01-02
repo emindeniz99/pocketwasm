@@ -4,7 +4,7 @@
 Words, in any order. Without one of a kind, all of it:
   look                            says what is here and what is missing and how to get it, and ends. All others say it first too
   dry                             prints what it would do, and does none of it
-  known                           only the part known-faults: a minute for each device and not an hour
+  known                           only the faults of others, in a small app: minutes for each build, and a minute for each device
   project build run table         only these steps
   android ios simulator           only these devices
   6000.3 7000.0 6000.7.1f1        only these lines or versions of Unity. Of a line the newest one that is here
@@ -304,7 +304,7 @@ def main():
             if not dry:
                 shutil.rmtree(project, ignore_errors=True)
                 PLACE.mkdir(parents=True, exist_ok=True)
-            if not run([HERE / "make.sh", project], {"ONLY": only}, dry, PLACE / "project.log"):
+            if not run([HERE / "make.sh", project], {"ONLY": only, "TINY": "1" if only else ""}, dry, PLACE / "project.log"):
                 sys.exit("without a project nothing runs. Without these tools, make it on another computer, and name its folder with PROJECT=")
             if not dry:
                 written(PLACE / "project-of", now)

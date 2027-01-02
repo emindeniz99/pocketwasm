@@ -135,12 +135,12 @@ with tempfile.TemporaryDirectory() as folder:
     check("look does nothing", code == 0 and "Unity -batchmode" not in calls() and "create" not in calls())
 
     code, said = phones("dry", PROJECT=None)
-    check("dry says the project", re.search(r"would do: ONLY='' \S*/make.sh \S*/place/project", said), said)
+    check("dry says the project", re.search(r"would do: ONLY='' TINY='' \S*/make.sh \S*/place/project", said), said)
     check("each build", len(re.findall(r"would do: UNITY=\S+ ONLY_BUILD=1 \S*/run.sh (android|ios|simulator) ", said)) == 10, said)
     check("and each run", len(re.findall(r"would do: (?:SERIAL=SERIAL1|DEVICE=UDID1 TEAM=ABCDE12345|DEVICE=NEW) \S*/run.sh ", said)) == 10, said)
     check("dry does nothing", "Unity -batchmode" not in calls() and not (out / "place").exists())
     code, said = phones("dry", "known", "ios", "6000.3", "6000.3.9f1", PROJECT=None)
-    check("words choose", "ONLY=known-faults" in said and "1 builds and 1 runs" in said and "6000.3.9f1 has no module for iOS" in said, said)
+    check("words choose", "ONLY=known-faults TINY=1" in said and "1 builds and 1 runs" in said and "6000.3.9f1 has no module for iOS" in said, said)
     check("a word that is none is no run", phones("phones")[0] == 2)
 
     code, said = phones()

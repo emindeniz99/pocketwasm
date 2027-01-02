@@ -11,7 +11,7 @@ Six things: an app that tries the engine on a phone by itself, a short list for 
 ```sh
 unity/Trial/phones.py look       # which Unity, which phones and simulator are here, what is missing and how to get it
 unity/Trial/phones.py            # all of them: the newest Unity of each line, on each device
-unity/Trial/phones.py known android 6000.3 6000.7.1f1       # a minute for each: only the faults of others, on these
+unity/Trial/phones.py known android 6000.3 6000.7.1f1       # a small app that looks for the faults of others alone, on these
 ```
 
 It makes the project, builds, runs and ends with one table: the version and the device, what was right and wrong, and the faults of others that are there, gone or new. It asks nothing while it runs, builds only what changed, and goes on when one of them fails. The simulator is one of its own, *wasm-trial*. `phones.py -help` has all words, and `dry` prints what it would do. **No Mac has run it yet:** [its test](Trial/phones_test.py) has programs that stand for adb, Xcode and Unity.
