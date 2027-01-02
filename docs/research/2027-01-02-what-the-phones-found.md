@@ -30,8 +30,9 @@ An answer that says nothing for 70 seconds stayed open on both, and the first li
 
 ## Open
 
-- **iPad with 6000.3, once:** the Rust program for sockets ended with "cannot have concurrent operations active on a future/stream". With 6000.7 it was right three times. Whose fault it is, is being looked for.
-- **iPad with 6000.3:** an answer in chunks that breaks off in the middle looks like a whole one.
+- **iPad with 6000.3, 2 of 5 runs:** the Rust program for sockets ended with "cannot have concurrent operations active on a future/stream". With 6000.7 it was right each time. Whose fault it is, is being looked for.
+- **Seen once each, with 6000.3:** "the other way is open" was wrong on the iPad, and on the Moto a server that reads slowly never made the sending wait. The second may be our test, which hopes for a small buffer of the system.
+- **An answer in chunks that breaks off in the middle** looks like a whole one on the iPad with 6000.3. On the Moto it is an error, as it has to be. Up to 6000.4 Unity uses Apple's network code there, and from 6000.5 on curl.
 - The app in the background while an answer is open was not tried yet.
 
 ## What we take from it
