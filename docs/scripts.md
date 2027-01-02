@@ -1,10 +1,10 @@
-# Scripts as text: JavaScript, Lua, Python
+# Scripts as text: TypeScript, JavaScript, Lua, Python
 
 A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. **In Unity begin with [Your first script](../unity/first-script.md).** This page does the same in a .NET program, with more of it: objects, and a script that waits for the player. You come from [MoonSharp or xLua](lua.md)?
 
-`ScriptHost` runs them. You mark a class of your game with `[Guest]`, and scripts in JavaScript, Lua 5.5 and Python 3.15 use it: objects, lists, records, enums, and answers of the player that they wait for. Your editor knows the types.
+`ScriptHost` runs them. You mark a class of your game with `[Guest]`, and scripts in TypeScript, JavaScript, Lua 5.5 and Python 3.15 use it: objects, lists, records, enums, and answers of the player that they wait for. Your editor knows the types.
 
-| | JavaScript | Lua | Python |
+| | TypeScript, JavaScript | Lua | Python |
 |---|---|---|---|
 | The engine, zipped | 300 KB | 108 KB | 2,994 KB |
 | | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
@@ -13,9 +13,9 @@ In the app `ScriptHost` takes 36 KB, zipped, once for all three. An engine can c
 
 Python has [some things to know](script-host.md#python). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
-`WASM` is your clone of this repository in all commands, as `export WASM=~/pocketwasm`. On Windows take the bash that comes with Git. You need the .NET SDK 10. QuickJS and Lua are under the MIT licence.
+`WASM` is your clone of this repository in all commands, as `export WASM=~/pocketwasm`. On Windows take the bash that comes with Git. You need the .NET SDK 10, and for TypeScript [Node](https://nodejs.org) 22.13 or later. QuickJS and Lua are under the MIT licence.
 
-## Classes of the game, in JavaScript and Lua
+## Classes of the game, in TypeScript and Lua
 
 The two engines lie ready in the repository: QuickJS-ng and Lua, both from their source with a small half of ours. They run on each system. QuickJS itself is as its makers publish it. [A faster one](script-host.md#the-faster-quickjs) with two changes of ours lies beside it, for games whose scripts work hard in most frames: nine small games take 205 ms with it on a cheap phone, calculated, and 250 with the original. In an empty folder:
 
@@ -80,14 +80,14 @@ public sealed partial class Hero
 
 The same script twice. An error of the game is an error in the script:
 
-```js game/heal.js
-const hero = game.find('Ada')
+```ts game/heal.ts
+const hero = game.find('Ada')!
 if (await game.ask(`${hero.hp} points. Heal for 30 gold?`, ['yes', 'no']) === 0) {
   game.pay(30)
   game.log(`${hero.heal(50)} points, ${game.gold} gold left`)
 }
-try { game.pay(500) } catch (e) { game.log(e.message) }
-globalThis.onHit = (who, damage) => `${who.hp - damage} left`
+try { game.pay(500) } catch (e) { game.log((e as Error).message) }
+function onHit(who: Hero, damage: number) { return `${who.hp - damage} left` }
 ```
 
 ```lua game/heal.lua
@@ -123,7 +123,10 @@ for (int frame = 0; scripts.IsWaiting; frame++)   // your Update
 Console.WriteLine(scripts.Call("onHit", game.Find("Ada"), 5));
 ```
 
+The engine runs JavaScript, which is TypeScript without its types. Node takes them away, and each line stays where it is. Your editor checks them, with [a file that the game writes](script-host.md#in-an-editor). In Unity you need none of this: it does it by itself.
+
 ```sh run
+node -p 'require("module").stripTypeScriptTypes(require("fs").readFileSync("game/heal.ts", "utf8"))' > game/heal.js
 dotnet run --project game quickjs.wasm game/heal.js
 dotnet run --project game lua.wasm game/heal.lua
 ```

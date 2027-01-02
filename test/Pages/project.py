@@ -45,6 +45,8 @@ def play(folder, word=""):
     def text(page):
         return open(os.path.join(root, page), encoding="utf-8").read()
 
+    # What the page of the first script makes of its script for a server. The component takes a text, so it runs as one.
+    shutil.copy(os.path.join(folder, "shop.js"), os.path.join(folder, "Assets/shop.js.txt"))
     # The programs that the page of settings speaks of, and the engine that who wants Python builds.
     assets = os.path.join(folder, "Assets")
     rust = ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o"]

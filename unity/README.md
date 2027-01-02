@@ -31,7 +31,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.pocketwasm
 
 | You want | Read |
 |---|---|
-| your class in JavaScript or Lua, as text that you change without a build | [Your first script](first-script.md) |
+| your class in TypeScript, JavaScript or Lua, as text that you change without a build | [Your first script](first-script.md) |
 | <a id="your-first-plugin"></a>to write a plugin in C or Rust, and see it run | [Your first plugin](first-plugin.md) |
 | <a id="when-something-is-wrong"></a>to know what an error means, and which line it was | [When something is wrong](first-plugin.md#when-something-is-wrong) |
 | a game whose rules are a script that you change while it runs, in the editor, on a phone or on a web page | [Games made of scripts](script-games.md) |

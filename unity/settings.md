@@ -51,7 +51,7 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 |---|---|
 | a plugin in any language of [our list](../docs/languages.md#what-each-needs-in-your-app) | often nothing, as for Rust, Zig and Go. [`lower.mjs -for`](../tools/lower/README.md) says so, or translates it. Java, Dart and MoonBit go through [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before |
 | a program built for threads | [`lower.mjs -memory`](../tools/lower/README.md#programs-for-threads) |
-| [scripts as text](../docs/scripts.md) in JavaScript, Lua or Python | the engine is a module too, QuickJS with 300 KB zipped, and runs as it is. Your app needs the tick *One class for all guests*, and the class that scripts use. It can come [started already](../tools/started/README.md) |
+| [scripts as text](../docs/scripts.md) in TypeScript, JavaScript, Lua or Python | the engine is a module too, QuickJS with 300 KB zipped, and runs as it is. Your app needs the tick *One class for all guests*, and the class that scripts use. It can come [started already](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | nothing: the tools do it |
 | programs that print, read the clock or keep files (WASI 0.1) | [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into the program. Or send [`wasi.wasm`](../plugins/wasi/README.md) with it, 4 KB |
 | programs of WASI 0.2 and 0.3 without sockets and links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |

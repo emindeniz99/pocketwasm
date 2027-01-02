@@ -1,15 +1,15 @@
-// A form that changes a script, and the real game that runs it, for any page: the page has elements with data-live, and this finds them. pull is the slider, rule the two choices, script the text, whose parts are low and under for the two numbers, and screen has a picture of the game with the picture of its button above it.
-// What goes to the game is the text on the page, letter for letter. Until the game runs, the pictures follow the form, by the rule of the script.
+// A form that changes a script, and the real game that runs it, for any page: the page has elements with data-live, and this finds them. pull is the slider, rule the two choices, script the text in each language, whose parts are low and under for the two numbers, and screen has a picture of the game with the picture of its button above it.
+// What goes to the game is the TypeScript on the page without its types, which data-sent has, and the two numbers; the rest of each letter is the same, and at the same place. Until the game runs, the pictures follow the form, by the rule of the script.
 // The game stands in a frame, for Unity takes the keys of the whole page that it is in. Its address has /events/ in it, and by that the build knows which of its two demos to show.
 import { fills } from '../../../tools/page/page/full.js'
 
 const all = name => [...document.querySelectorAll(`[data-live="${name}"]`)], one = name => all(name)[0], stage = one('stage'), screen = one('screen'), pull = one('pull'), rules = all('rule'), chip = one('chip')
 const { pictures, coins, full } = stage.dataset, pays = JSON.parse(one('pays').dataset.words), picture = one('game'), button = one('button'), alt = picture.alt, calm = matchMedia('(prefers-reduced-motion: reduce)')
-const say = (name, text) => { for (const e of all(name)) e.textContent = text }, text = () => all('part').map(e => e.textContent).join(''), rule = () => rules.find(e => e.checked).value
+const say = (name, text) => { for (const e of all(name)) e.textContent = text }, text = () => one('script').dataset.sent.replace('UNDER', rule()).replace('LOW', pull.value), rule = () => rules.find(e => e.checked).value
 let game, began = false, busy = false, hop
 
 function form() { say('price', pull.value); pull.style.setProperty('--fill', `${(pull.value - pull.min) / (pull.max - pull.min) * 100}%`) }
-function script() { say('low', pull.value); say('under', rule()); say('bytes', new TextEncoder().encode(text()).length.toLocaleString('en')) }
+function script() { say('low', pull.value); say('under', rule()); for (const e of all('bytes')) e.textContent = new TextEncoder().encode([...stage.querySelectorAll(`.${e.dataset.language} [data-live=part]`)].map(e => e.textContent).join('')).length.toLocaleString('en') }
 
 /** The phone shows what the script says: by the game, or by a picture where it does not run. */
 async function phone() {
@@ -60,11 +60,11 @@ async function begin() {
 
 let isTouched = false; stage.addEventListener('pointerdown', () => { isTouched = true }); stage.addEventListener('keydown', () => { isTouched = true })
 pull.addEventListener('input', () => send('low')); for (const e of rules) e.addEventListener('change', () => send('under'))
-for (const e of all('fold')) e.addEventListener('click', () => { const isOpen = e.getAttribute('aria-expanded') !== 'true'; e.setAttribute('aria-expanded', isOpen); for (const part of stage.querySelectorAll(e.dataset.fold === 'wide' ? '.folded.wide' : '.folded')) part.classList.toggle('open', isOpen) })
+for (const e of all('fold')) e.addEventListener('click', () => { const isOpen = e.getAttribute('aria-expanded') !== 'true'; for (const one of all('fold')) if (one.dataset.fold === e.dataset.fold) one.setAttribute('aria-expanded', isOpen); for (const part of stage.querySelectorAll(e.dataset.fold === 'wide' ? '.folded.wide' : '.folded')) part.classList.toggle('open', isOpen) })
 for (const e of all('play')) { e.hidden = false; e.addEventListener('click', begin) }
 addEventListener('resize', rest); document.fonts.ready.then(rest)
 // Once, by itself: the rule changes, and a player with few coins gets the low price. A browser can keep what somebody chose, so the form begins anew.
-pull.value = pull.defaultValue; rules[0].checked = true; form(); rest()
+pull.value = pull.defaultValue; rules[0].checked = true; one('language').checked = true; form(); rest()
 if (!calm.matches) { rules[1].checked = true; script(); phone(); setTimeout(() => { if (isTouched || rules[0].checked) return; rules[0].checked = true; send('under') }, 1400) }
 
 // On a computer the game begins by itself, when all else is there. On a phone, on a slow or dear connection, and for who wants things to stand still, it waits for the button.

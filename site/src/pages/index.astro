@@ -32,9 +32,11 @@ const title = 'PocketWasm: change your Unity game without an app update'
           <p class="small">{top.more}</p>
         </div></div>
       <div class="st s2"><h2 class="st-head"><Fragment set:html={empty(38)} /><span>{top.steps[1]}</span></h2>
-        <div class="st-body">
-          <div class="code" data-live="sent"><span class="tab">{top.file}</span><pre data-live="script">{top.parts.map(({ fold, html }, i) => <><span class={fold && 'folded ' + fold} data-live="part" set:html={html} />{fold && i > 0 && <button class={'fold ' + fold} data-live="fold" data-fold={fold} aria-expanded="false">{top.folds[fold]}</button>}</>)}</pre></div>
-          <p class="bytes"><b><span data-live="bytes">{top.bytes}</span> bytes</b><span class="small" data-live="took"></span></p>
+        <div class="st-body picks">
+          <div class="code" data-live="sent"><fieldset class="langs"><legend class="unseen">Language</legend>{top.languages.map(({ id, name }, i) => <label><input type="radio" name="language" value={id} data-live="language" checked={i === 0}><span>{name}</span></label>)}</fieldset>
+            <div class="each">{top.languages.map(({ id, parts, folds }, i) => <pre class={id} data-live="script" data-language={id} data-sent={i ? undefined : top.sent}>{parts.map(({ fold, html }, k) => <><span class={fold && 'folded ' + fold} data-live="part" set:html={html} />{fold && k > 0 && <button class={'fold ' + fold} data-live="fold" data-fold={fold} aria-expanded="false">{folds[fold as 'wide' | 'narrow']}</button>}</>)}</pre>)}</div></div>
+          <div class="each">{top.languages.map(({ id, size: [n, word], more }) => <p class={'bytes ' + id}><b><span data-live={word === 'bytes' ? 'bytes' : undefined} data-language={id}>{n}</span> {word}</b><span class="small">{more}</span></p>)}</div>
+          <p class="small">{top.plays}</p>
           <p class="small">{top.differ}</p>
         </div></div>
       <div class="st s3"><h2 class="st-head"><Fragment set:html={empty(38)} /><span>{top.steps[2]}</span></h2>
@@ -44,12 +46,16 @@ const title = 'PocketWasm: change your Unity game without an app update'
             <img class="price" src={picture('price-60')} width="302" height="104" alt="" data-live="button">
           </div></div>
           <p class="small">{top.has} <span class="hard" data-live="pays" data-words={JSON.stringify(top.pays)}>{top.pays[0]}</span> {top.same}</p>
-          {game && <button class="btn line" data-live="play" hidden>Play it, {game}</button>}<span data-live="full"></span><p class="small" data-live="state" role="status"></p>
+          {game && <button class="btn line" data-live="play" hidden>Play it, {game}</button>}<span data-live="full"></span><p class="small" data-live="took"></p><p class="small" data-live="state" role="status"></p>
         </div></div>
     </div>
   </div>
   <div class="ground"><Fragment set:html={hills()} /><ul class="wrap facts">{w.facts.map(([number, head, text]) => <li><b>{number}</b><h3>{head}</h3><p>{text}</p></li>)}</ul></div>
 </section>
+
+<section class="part two-ways"><div class="wrap"><h2>{w.two.title}</h2>
+  <div class="notes">{w.two.ways.map(([who, what, name, link]) => <div><h3>{who}</h3><p>{what[0].toUpperCase() + what.slice(1)}</p><a class="hard" href={to(link)}>{name}</a></div>)}</div>
+</div></section>
 
 <section class="part" id="events"><div class="wrap">
   <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.events.who}</p><h2>{w.events.title}</h2><p class="lead">{w.events.lead}</p></div>
@@ -74,7 +80,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
 <section class="part" id="code"><div class="wrap">
   <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.code.who}</p><h2>{w.code.title}</h2><p class="lead">{w.code.lead}</p></div>
   <div class="two">
-    <div class="stack"><div class="code"><span class="tab">ShopGame.cs, in your game</span><pre set:html={w.code.shop} /></div><div class="code"><span class="tab">shop.js, from your server</span><pre set:html={w.code.greets} /></div></div>
+    <div class="stack"><div class="code"><span class="tab">ShopGame.cs, in your game</span><pre set:html={w.code.shop} /></div><div class="code"><span class="tab">shop.ts, a script</span><pre set:html={w.code.greets} /></div></div>
     <div class="panel" id="install"><h3>Install it</h3><div class="code"><pre>{w.code.install}</pre></div><p class="small">{w.code.need}</p><p><a class="hard" href={to(w.code.go[1])}>{w.code.go[0]}</a></p></div>
   </div>
 </div></section>
@@ -82,7 +88,8 @@ const title = 'PocketWasm: change your Unity game without an app update'
 <section class="part tint" id="write"><div class="wrap">
   <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.write.who}</p><h2>{w.write.title}</h2><p class="lead">{w.write.lead} {server && w.write.compare}</p></div>
   <div class="two" data-try="box" data-engine={base + 'engine.js'} data-play={base + 'play/'} data-server={server} data-size={engine}>
-    <div class="stack"><div class="code"><span class="tab">JavaScript</span><textarea data-try="script" rows="4" readonly spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your script, in JavaScript" set:text={w.write.script} /></div>
+    <div class="stack picks"><div class="code"><fieldset class="langs"><legend class="unseen">Language</legend>{w.write.languages.map(([id, name], i) => <label><input type="radio" name="writes" value={id} data-try="language" checked={i === 0}><span>{name}</span></label>)}</fieldset>
+        <div class="each">{w.write.languages.map(([id, name, script]) => <textarea class={id} data-try="script" data-language={id} rows="5" readonly spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Your script, in ${name}`} set:text={script} />)}</div></div>
       <div class="acts">{engine && <button class="btn" data-try="run" hidden>Run<Fragment set:html={signs.arrow} /></button>}{engine && server && <button class="btn line" data-try="too" hidden>Run it on a server too</button>}<a class="btn line" data-try="larger" href={base + 'play/'}>Open it in the large editor</a></div></div>
     <div class="panel"><div class="out"><div><p class="small">{server ? 'In your browser' : 'The engine says'}</p><ul data-try="here" aria-live="polite"><li class="prints">{w.write.says[0]}</li><li class="result">{w.write.says[1]}</li></ul></div>{server && <div><p class="small">On a server of Cloudflare</p><ul data-try="there" aria-live="polite"></ul></div>}</div><p data-try="state" role="status"></p><p class="small">{server ? w.write.except : w.write.stays}</p></div>
   </div>

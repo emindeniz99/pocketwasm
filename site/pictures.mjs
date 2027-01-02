@@ -10,11 +10,11 @@ import { cloud, files, hills, logo } from './src/art.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright'), address = process.argv[2], out = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public/pictures'), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures.')), words = JSON.parse(fs.readFileSync(path.join(out, '../../src/words.json'), 'utf8'))
 const readme = path.join(out, '../../../docs/pictures'), avif = (name, to = out) => execFileSync('avifenc', ['-y', '444', '-d', '10', '-q', '60', '-s', '4', '--ignore-icc', '--cicp', '1/13/1', path.join(folder, name + '.png'), path.join(to, name + '.avif')], { stdio: 'ignore' })
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), plain = html => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 {
-  const page = await browser.newPage({ viewport: { width: 270, height: 480 }, deviceScaleFactor: 2 }), script = words.top.parts.map(part => plain(part.html)).join(''); await page.goto(address + 'events/game/index.html'); await page.evaluate(() => window.game.ready); await page.waitForTimeout(1500)
+  const page = await browser.newPage({ viewport: { width: 270, height: 480 }, deviceScaleFactor: 2 }), script = words.top.sent.replace('UNDER', 1000); await page.goto(address + 'events/game/index.html'); await page.evaluate(() => window.game.ready); await page.waitForTimeout(1500)
   for (let price = 30; price <= 120; price += 10) {
-    const answer = await page.evaluate(code => window.game.ask({ do: 'script', name: '', code }), script.replace('? 60', '? ' + price)); if (!answer.ok) throw new Error(answer.text)
+    const answer = await page.evaluate(code => window.game.ask({ do: 'script', name: '', code }), script.replace('LOW', price)); if (!answer.ok) throw new Error(answer.text)
     await page.waitForTimeout(2200); await page.screenshot({ path: path.join(folder, `price-${price}.png`), clip: { x: 59, y: 317, width: 151, height: 52 } }); avif(`price-${price}`)
     if (price === 60) { await page.screenshot({ path: path.join(folder, 'offer.png') }); avif('offer') }
   }
@@ -37,7 +37,7 @@ await draw(1200, 630, 1, '.hills{height:170px}.cloud{left:560px!important;top:70
 await draw(836, 126, 2, '.hills{height:44px}.cloud{left:770px!important;right:auto!important;top:26px!important;width:54px!important}.in{position:absolute;inset:0;display:flex;align-items:center;gap:34px;padding:0 0 14px 30px}.look-name{font-size:1.55rem}.look-name svg{width:40px;height:40px}h1{font-size:33px;line-height:1.05}', `<div class="in"><div class="look-name">${logo(40)}PocketWasm</div>${title}</div>`, path.join(folder, 'banner.png')); avif('banner', readme)
 {
   const page = await browser.newPage({ viewport: { width: 1080, height: 900 }, deviceScaleFactor: .8, colorScheme: 'light', hasTouch: true, isMobile: true }); await page.goto(address); await page.waitForTimeout(3000)
-  await page.addStyleTag({ content: '.hero,.ground{background:#fff!important}.hills,.sun,.cloud,.try,.stage .btn,[data-live=state]{display:none!important}.stage{box-shadow:none!important;border:1px solid var(--look-line)}' })
+  await page.addStyleTag({ content: '.hero,.ground{background:#fff!important}.hills,.sun,.cloud,.try,.stage .btn,.s2 .each + .small,[data-live=took],[data-live=state]{display:none!important}.stage{box-shadow:none!important;border:1px solid var(--look-line)}' })
   const stage = page.locator('.stage'), rate = 12, set = (name, value) => page.evaluate(([name, value]) => { const e = name === 'pull' ? document.getElementById('pull') : document.querySelector(`[data-live=rule][value="${value}"]`); if (name === 'pull') e.value = value; else e.checked = true; e.dispatchEvent(new Event(name === 'pull' ? 'input' : 'change')) }, [name, value]); let n = 0
   // With 8 bits: Safari shows a moving AVIF of 4:4:4 with 10 as a black box, on phones and tablets.
   // In slow motion: a computer that has other work takes longer for a picture than a frame lasts, and the cube would jump.

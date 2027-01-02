@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { plan } from '../../scripts/compare.mjs'
 import { build, bundle } from '../../scripts/disk.mjs'
+import { stripper } from '../../typescript/typescript.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../../..'), text = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 // 2026-12-31T12:11:03.250Z. The page and the Worker take the time of the visitor; here all have this one.
@@ -12,8 +13,9 @@ const seed = 20261231
 
 const js = (name, script, more) => ({ name: 'js ' + name, language: 'js', script, clock, seed, ...more }), lua = (name, script, more) => ({ name: 'lua ' + name, language: 'lua', script, clock, seed, ...more })
 
-/** As the page has them. */
-const examples = fs.readdirSync(path.join(root, 'tools/page/examples')).sort().map(f => ({ name: 'page ' + f, language: path.extname(f).slice(1), script: text(root, 'tools/page/examples', f), clock, seed }))
+/** As the page has them, and as it sends them: TypeScript without its types. */
+const plain = stripper(fs.readFileSync(path.join(root, 'tools/typescript/typescript.wasm')))
+const examples = fs.readdirSync(path.join(root, 'tools/page/examples')).sort().map(f => ({ f, kind: path.extname(f).slice(1), all: text(root, 'tools/page/examples', f) })).map(({ f, kind, all }) => ({ name: 'page ' + f, language: kind === 'lua' ? 'lua' : 'js', script: kind === 'ts' ? plain(all, f) : all, clock, seed }))
 
 const scripts = [
   // Numbers.

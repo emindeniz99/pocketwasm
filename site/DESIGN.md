@@ -21,6 +21,8 @@ Letters stand at 4.5 to 1 or more on what is behind them, and `test.mjs` measure
 
 **Letters.** Rubik for titles and text, JetBrains Mono for code. Headlines are short and heavy, and the words below them plain.
 
+**Tabs are for languages alone.** The same script in another language stands behind a tab at the top of its dark card, and nothing else of the front page is behind one. All texts lie above each other and the card is as high as the highest, so nothing moves.
+
 **The cube moves when something was sent, and only then.** It hops from the form to the script to the phone in 0.9 seconds, and rests in the third pocket, which is then the logo. At the start it does that once by itself. For somebody who wants no motion nothing moves, and the values change at once.
 
 **The mascot** is the cube with eyes that looks out of the pocket. It stands on the page for a wrong address and beside "Built with AI". It is never the logo.

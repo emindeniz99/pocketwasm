@@ -59,7 +59,7 @@ is('each example is tried', JSON.stringify(kit.examples.map(e => e.title)) === J
 for (const [name, all] of Object.entries(says)) {
   await page.click(`#examples >> text="${name}"`); const got = await run(page)
   for (const one of all) is(`${name} says ${one}`, one instanceof RegExp ? one.test(got) : got.includes(one), got)
-  const lines = await marked(page), wants = { 'Too much memory': '6', 'A mistake': '8' }[name] ?? ''
+  const lines = await marked(page), wants = { 'Too much memory': '6', 'A mistake': '9' }[name] ?? ''
   is(`${name} marks line ${wants || 'none'}`, lines.join() === wants, lines)
 }
 
@@ -102,7 +102,7 @@ await write(page, 'enum Kind { Small }\nKind.Small'); is('what does not go away 
 await write(page, 'const all: number = 6 * 7\nall'); is('TypeScript runs without its types', /result\s+42/.test(await run(page)), await page.innerText('#said'))
 await write(page, 'let all: number = 6 * 7\nall = "none"'); await page.waitForSelector('.wrong-types >> text=Type'); is('a wrong type', await page.innerText('.wrong-types') === "Line 2: Type 'string' is not assignable to type 'number'." && (await marked(page)).join() === '2', await page.innerText('.wrong-types'))
 await page.click('.choice input'); await page.waitForSelector('#script .monaco-editor .squiggly-error'); is('Monaco has the text and the mark', (await page.locator('#script .view-line').allInnerTexts()).join('\n').replaceAll('\u00a0', ' ') === 'let all: number = 6 * 7\nall = "none"', await page.locator('#script .view-line').allInnerTexts())
-await page.click('#examples >> text="A mistake"'); await run(page); await page.waitForSelector('#script .squiggly-error'); await page.click('.choice input'); await page.waitForSelector('#script .cm-lintRange-error'); is('and what the engine says stays with the text', (await marked(page)).join() === '8', await marked(page))
+await page.click('#examples >> text="A mistake"'); await run(page); await page.waitForSelector('#script .squiggly-error'); await page.click('.choice input'); await page.waitForSelector('#script .cm-lintRange-error'); is('and what the engine says stays with the text', (await marked(page)).join() === '9', await marked(page))
 
 // A plugin.
 const drop = (on, name, bytes) => page.evaluate(([on, name, bytes]) => { const files = new DataTransfer(); files.items.add(new File([new Uint8Array(bytes)], name)); document.querySelector(on).dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true })) }, [on, name, [...bytes]])

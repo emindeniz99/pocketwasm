@@ -61,8 +61,8 @@ public sealed partial class Database
 }
 ```
 
-```js
-const heroes = JSON.parse(db.rows("SELECT id, level FROM hero WHERE level > ? ORDER BY level DESC LIMIT 10", ["10"]))
+```ts
+const heroes: { id: string, level: string }[] = JSON.parse(db.rows("SELECT id, level FROM hero WHERE level > ? ORDER BY level DESC LIMIT 10", ["10"]))
 ```
 
 - **SQLite does the work.** The ten best of 10,000 heroes take 0.7 ms with this class over SQLite 3.45.1 in C, and 102 ms when the script goes through a list of its own (IL2CPP, x64, the best of 30). In `samples/sqlite`, a plugin itself, the search takes 10 ms.

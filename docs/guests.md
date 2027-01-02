@@ -1,6 +1,6 @@
 # One class for every guest
 
-You write a class of the game once and mark it with `[Guest]`. Your plugins in Rust, C, C++, Go and Kotlin can use it, and so can your scripts in JavaScript, Lua and Python. These pages call each of them a guest. A source generator writes the code while the game compiles, so nothing here uses reflection.
+You write a class of the game once and mark it with `[Guest]`. Your plugins in Rust, C, C++, C#, Go and Kotlin can use it, and so can your scripts in TypeScript, JavaScript, Lua and Python. These pages call each of them a guest. A source generator writes the code while the game compiles, so nothing here uses reflection.
 
 ```csharp
 [Guest("game")]
@@ -11,12 +11,12 @@ public sealed partial class Game
 }
 ```
 
-In JavaScript that is `game.pay(30)` and `game.gold`, in Rust `game::pay(30)` and `game::gold()`.
+In TypeScript that is `game.pay(30)` and `game.gold`, in Rust `game::pay(30)` and `game::gold()`.
 
 | You want | Read |
 |---|---|
-| your class in JavaScript or Lua, in Unity | [Your first script](../unity/first-script.md): five minutes |
-| the same in a .NET program | [Scripts as text](scripts.md#classes-of-the-game-in-javascript-and-lua) |
+| your class in TypeScript, JavaScript or Lua, in Unity | [Your first script](../unity/first-script.md): five minutes |
+| the same in a .NET program | [Scripts as text](scripts.md#classes-of-the-game-in-typescript-and-lua) |
 | all about scripts: numbers, errors, answers that come later, an editor that knows your class, Python | [Scripts in full](script-host.md) |
 | your class in Rust, C, C++, Go or Kotlin, and functions of the plugin in C# | [Your class in a compiled plugin](compiled-plugins.md) |
 | the classes of the game by their names, for what nobody foresaw, and for plugins of your own team alone | [The open door](open-door.md) |
@@ -91,7 +91,7 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 
 ## The types
 
-| C# | Compiled guests (WIT) | JavaScript | Lua | Python |
+| C# | Compiled guests (WIT) | TypeScript, JavaScript | Lua | Python |
 |---|---|---|---|---|
 | `bool` | `bool` | boolean | boolean | bool |
 | `sbyte` to `uint` | `s8` to `u32` | number | integer | int |

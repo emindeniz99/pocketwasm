@@ -1,8 +1,79 @@
-# Which language for a plugin or a mod?
+# Your language
 
-You have a finished program or a Kotlin module already? [A program with a main](net.md#a-program-with-a-main) runs it with six lines of C#.
+**PocketWasm does not care about the language.** Here is one rule in ten: a player with fewer than 1,000 coins pays 60 for the offer, and everybody else pays 120. `garden` is [a class of the game](guests.md), the same one for all of them.
 
-This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
+TypeScript comes first in these guides, because your editor helps while you type, and because [the event panel](../tools/scripts/docs/idea-to-phone.md) speaks it too. All the same, take the one that you know.
+
+| | Your server sends | Its engine, once | Guide |
+|---|---:|---:|---|
+| [TypeScript](../site/src/rule/event.ts), JavaScript | 450 bytes | 300 KB | [Your first script](../unity/first-script.md) |
+| [Lua](../site/src/rule/event.lua) | 449 bytes | 108 KB | [The same in Lua](../unity/first-script.md#in-another-language), [from MoonSharp or xLua](lua.md) |
+| [Python](../site/src/rule/event.py) | 468 bytes | 3 MB | [Python](script-host.md#python) |
+| [Rust](../site/src/rule/event.rs) | 8 KB | none | [Your first plugin](../unity/first-plugin.md), [without the game](rust-plugin.md) |
+| [C](../site/src/rule/event.c) | 14 KB | none | [Your first plugin](../unity/first-plugin.md) |
+| [C++](../site/src/rule/event.cpp) | 15 KB | none | [In the plugin](compiled-plugins.md#in-the-plugin) |
+| [Kotlin](../site/src/rule/event.kt) | 19 KB | none | [Kotlin](compiled-plugins.md#kotlin) |
+| [C#](../site/src/rule/event.cs) | 239 KB | none | [C#](compiled-plugins.md#c-sharp) |
+| [Go](../site/src/rule/event.go) | 714 KB | none | [In the plugin](compiled-plugins.md#in-the-plugin) |
+
+Each name leads to the whole file: it reads the coins, fills a window, and sells three tulips when the player presses the button. Plugins and engines are zipped. A player downloads an engine once, and it runs all scripts of its language. [test/Rule](../test/Rule/run.sh) plays all of them in the smallest app and compares what the player sees, pays and gets.
+
+### Scripts: text, and no compiler
+
+TypeScript, and JavaScript too:
+
+```ts
+price = garden.coins < 1000 ? 60 : 120
+```
+
+Lua:
+
+```lua
+price = garden.coins < 1000 and 60 or 120
+```
+
+Python:
+
+```py
+price = 60 if garden.coins < 1000 else 120
+```
+
+### Plugins: a compiler makes a file of them
+
+C#, and C in the same way with `garden_coins()`:
+
+```csharp
+price = Garden.Coins() < 1000 ? 60 : 120;
+```
+
+Rust:
+
+```rust
+let price = if garden::coins() < 1000 { 60 } else { 120 };
+```
+
+C++:
+
+```cpp
+price = garden::garden::Coins() < 1000 ? 60 : 120;
+```
+
+Kotlin:
+
+```kotlin
+price = if (garden.coins < 1000) 60 else 120
+```
+
+Go:
+
+```go
+price = 120
+if garden.Coins() < 1000 {
+	price = 60
+}
+```
+
+**The rest of this page is for who chooses a language for plugins or mods,** with numbers. This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. The numbers are from 2026-12-26, with the newest release of each tool on that day. You have a finished program or a Kotlin module already? [A program with a main](net.md#a-program-with-a-main) runs it with six lines of C#.
 
 ## Pick one
 
@@ -21,7 +92,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 
 Leave these for a tool or an editor: Ruby (17 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (6 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
 
-C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
+**C#** suits a team that wants to replace rules in C# without a new version of the game. A plugin with [a class of your game](compiled-plugins.md#c-sharp) is 661 KB, 239 zipped, and the program below, which prints and sorts, 4 MB. Its compiler for WebAssembly is a release candidate.
 
 **To run one:** [a program with a main](net.md#a-program-with-a-main) in .NET, or [in Unity](../unity/README.md#use). "Beside WASI" in the next table names the file of C# that some languages need too.
 
@@ -203,7 +274,7 @@ MoonBit.AddTo(imports, line => Debug.Log(line));
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 104 KB to a game's download, zipped, 82 without async and 72 without the check too. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. [One command](compiled-plugins.md#c-sharp) makes an ordinary module of it. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 104 KB to a game's download, zipped, 82 without async and 72 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|

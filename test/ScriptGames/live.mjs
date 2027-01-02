@@ -80,8 +80,8 @@ try {
   a = await live("send", file("typed.ts.txt"));
   has("a script with more than types", a.code + " " + a.text, "1 typed.ts:5:1: an enum is more than a type");
   // The game of the page that tells how to write one.
-  fs.writeFileSync(file("chest.js"), fs.readFileSync(path.join(path.dirname(tool), "../../unity/script-games.md"), "utf8").match(/```js\n(.*?)```/s)[1]);
-  is("the game of the page", (await live("send", file("chest.js"))).text + (await live("touch", "0", "0")).code + (await live("run", "state.gold")).text, "chest.js begins from the front.05");
+  fs.writeFileSync(file("chest.ts"), fs.readFileSync(path.join(path.dirname(tool), "../../unity/script-games.md"), "utf8").match(/```ts\n(.*?)```/s)[1]);
+  is("the game of the page", (await live("send", file("chest.ts"))).text + (await live("touch", "0", "0")).code + (await live("run", "state.gold")).text, "chest.ts begins from the front.05");
   await live("send", file("a.js"), "--new");
   has("the lines of before", (await live("lines")).text, "error: bad.js");
 

@@ -4,12 +4,12 @@ import { base } from '../../where.mjs'
 import Tool from '../parts/Tool.astro'
 
 // What site/build.mjs knows: how much a first visit loads, and the address of the server.
-const { FIRST_SIZE: size, SERVER: server } = process.env
+const { FIRST_SIZE: size, TYPES_SIZE: types, SERVER: server } = process.env
 ---
 <Tool here="play" title="Try PocketWasm" about="Run a script or a plugin in PocketWasm, in your browser, without installing anything." server={server}
   sun="82%" who="If you want to try it now" head="Write a script here. The engine of the game answers."
   lead={`All of it runs in your browser, in the same engine that a Unity game gets. Nothing that you write leaves it${server ? ', except when you press <em>Run it on a server too</em>: that server keeps nothing of it' : ''}.`}
-  notes={[['Nothing to install', `The first visit loads ${size}: the engine, and JavaScript on top of it.`], ['Limits that you set', 'Too many steps or too much memory is an error, not a frozen game.'], ['Do it in Unity', `<a href="${base}docs/first-script/">Your first script</a>, without a compiler.`]]}>
+  notes={[['Nothing to install', `The first visit loads ${size}: the engine, and JavaScript on top of it. TypeScript, which checks your types, is ${types} more, when you first run or write it.`], ['Limits that you set', 'Too many steps or too much memory is an error, not a frozen game.'], ['Do it in Unity', `<a href="${base}docs/first-script/">Your first script</a>, without a compiler.`]]}>
 <link slot="head" rel="stylesheet" href={base + 'editor/editor.css'}>
 <div class="top">
   <div class="seg" role="tablist" aria-label="What to try">
@@ -23,7 +23,7 @@ const { FIRST_SIZE: size, SERVER: server } = process.env
     <div class="columns">
       <div>
         <div class="edit">
-          <div class="bar"><select id="language" aria-label="Language"><option value="js">JavaScript</option><option value="ts">TypeScript</option><option value="lua">Lua</option></select><label>Limit <input id="steps" type="number" min="1" max="1000" step="1" required> million steps</label></div>
+          <div class="bar"><select id="language" aria-label="Language"><option value="ts">TypeScript</option><option value="js">JavaScript</option><option value="lua">Lua</option></select><label>Limit <input id="steps" type="number" min="1" max="1000" step="1" required> million steps</label></div>
           <div id="script"></div>
           <div id="foot" class="bar"></div>
         </div>

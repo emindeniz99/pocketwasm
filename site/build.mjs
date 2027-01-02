@@ -30,7 +30,7 @@ run('sync.mjs', [])
 // What the pages have from the samples of the package. Without the page there is none, and its pages are empty.
 fs.writeFileSync(path.join(here, 'src/samples.json'), has('samples.json') ? fs.readFileSync(path.join(out, 'samples.json')) : '{}'); fs.rmSync(path.join(out, 'samples.json'), { force: true })
 // --force: Astro keeps pages, and does not see that the colours of code changed.
-run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('game/Build') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: engine.length ? mb(engine) : '', FIRST_SIZE: engine.length ? mb([...engine, ...['page.js', 'kit.json', 'editor/writer.js', 'editor/editor.css'].map(f => path.join(out, f))]) : '' }, 'ignore')
+run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('game/Build') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: engine.length ? mb([...engine, path.join(out, 'engines/typescript.wasm')]) : '', TYPES_SIZE: has('editor/knows.js') ? mb([path.join(out, 'editor/knows.js')]) : '', FIRST_SIZE: engine.length ? mb([...engine, ...['page.js', 'kit.json', 'editor/writer.js', 'editor/editor.css'].map(f => path.join(out, f))]) : '' }, 'ignore')
 for (const f of files(made)) {
   const to = path.join(out, path.relative(made, f))
   if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(f))) stop(`both the site and the page have ${path.relative(made, f)}, and not the same`)

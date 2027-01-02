@@ -201,8 +201,12 @@ if not only:
         shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
         shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
-    for page, start, name in (("docs/script-host.md", "const functions = new Map()", "fire.js"), ("docs/script-host.md", "local functions, last = {}, 0", "fire.lua"), ("docs/several-players.md", "const board =", "board.js")):
+    for page, start, name in (("docs/script-host.md", "const functions = new Map<", "fire.ts"), ("docs/script-host.md", "local functions, last = {}, 0", "fire.lua"), ("docs/several-players.md", "const board:", "board.ts")):
         open(os.path.join(folder, name), "w", encoding="utf-8").write(sample(page, start))
+        # As the pages say it: a server sends the script without its types.
+        if name.endswith(".ts"):
+            plain = subprocess.run(["node", "-p", "require('module').stripTypeScriptTypes(require('fs').readFileSync(process.argv[1], 'utf8'))", os.path.join(folder, name)], check=True, capture_output=True, text=True).stdout
+            open(os.path.join(folder, name[:-2] + "js"), "w", encoding="utf-8").write(plain)
     shutil.copy("plugins/guests/engines/quickjs.wasm", folder)
     shutil.copy("plugins/files/files.wasm", folder)
     made = [
@@ -248,6 +252,12 @@ if only in "scripts":
         tell(f"{page}: {start}", None if r.returncode == 0 else r.stdout[-800:])
 
 if not only:
+    # The rule in each language: the lines stand in a file that test/Rule plays.
+    bare = lambda text: "\n".join(line.strip() for line in text.strip().split("\n"))
+    rules = {name.split(".")[-1]: bare(open(f"site/src/rule/{name}", encoding="utf-8").read()) for name in os.listdir("site/src/rule")}
+    for line, language, words, text in found["docs/languages.md"]:
+        if not words and bare(text) in rules.get({"csharp": "cs", "rust": "rs", "kotlin": "kt"}.get(language, language), ""):
+            taken.add(("docs/languages.md", line))
     reasons = {}
     for line in open(os.path.join(here, "not-run.txt"), encoding="utf-8"):
         if line.strip() and not line.startswith("#"):

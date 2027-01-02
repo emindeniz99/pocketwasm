@@ -27,7 +27,7 @@ A script knows a part by its name on this list, not by its place in the prefab. 
 
 ## Write the script
 
-```js
+```ts
 await windows.load('offer-2')                 // from the app, or from your server
 const offer = windows.open('offer-2')         // waits for its turn when another window is open
 windows.fill(offer, ['title', 'buy', 'picture'], ['Two days only', 'Get it', 'chest'])
@@ -37,7 +37,7 @@ windows.move(offer, [
   { y: 0, seconds: 0.4, ease: 'over' },       // measured from where the designer put it
 ])
 
-async function onWindow(window, part, number) {   // all that a player does
+async function onWindow(window: number, part: string, value: number) {   // all that a player does
   if (window === offer && part === 'buy') {
     await windows.play(offer, [
       { part: 'picture', to: 'title', size: 0.2, seconds: 0.5 },
@@ -150,7 +150,7 @@ These are from a stand-in for Unity: [how it was measured](../docs/research/2026
 
 So load the windows of the day behind the loading screen, and open **each** there once. One window warms up only what the others share with it:
 
-```js
+```ts
 // behind the loading screen
 await windows.load('offer-2')
 const first = windows.open('offer-2')

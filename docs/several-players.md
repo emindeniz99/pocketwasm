@@ -8,7 +8,7 @@ The script only knows "send" and "a message came". So the game can change what l
 
 ## The class
 
-It needs no part of Unity and no network library, so it goes into a Unity project as it stands. Here it goes into the folder of [Classes of the game, in JavaScript and Lua](scripts.md#classes-of-the-game-in-javascript-and-lua), with its `quickjs.wasm` and its project file:
+It needs no part of Unity and no network library, so it goes into a Unity project as it stands. Here it goes into the folder of [Classes of the game, in TypeScript and Lua](scripts.md#classes-of-the-game-in-typescript-and-lua), with its `quickjs.wasm` and its project file:
 
 ```sh run
 dotnet new console -o board
@@ -69,29 +69,36 @@ The game calls a function of the script, `received`, for each message. The other
 
 Noughts and crosses. Player 0 begins, and each player has a board of their own:
 
-```js board/board.js
-const board = Array(9).fill(null)
+```ts board/board.ts
+const board: (number | null)[] = Array(9).fill(null)
 let turn = 0
 
-const fits = (player, field) => player === turn && board[field] === null
-function put(player, field) { board[field] = player; turn = 1 - turn }
+const fits = (player: number, field: number) => player === turn && board[field] === null
+function put(player: number, field: number) { board[field] = player; turn = 1 - turn }
 
 // The game calls this when the player presses a field.
-function play(field) {
+function play(field: number): boolean {
   if (!fits(players.me, field) || !players.send(String(field))) return false
   put(players.me, field)
   return true
 }
 
 // And this for each message of another player.
-function received(from, text) {
-  if (fits(from, text)) put(from, text)
+function received(from: number, text: string) {
+  const field = Number(text)
+  if (text === String(field) && fits(from, field)) put(from, field)
 }
 
 const show = () => board.map(player => player ?? '.').join('')
 ```
 
-**Never trust what another player sends.** They can change their game and send any text at any time. So `received` asks the same as `play`: is it their turn, and is there such a field, and is it free? All else changes nothing. What is worth money is decided by your server: [what it has to do](../tools/scripts/docs/your-server.md).
+The engine runs JavaScript. Unity takes the types away by itself, and in a .NET program [one line of Node](../unity/first-script.md#from-your-server) does it:
+
+```sh run
+node -p 'require("module").stripTypeScriptTypes(require("fs").readFileSync("board/board.ts", "utf8"))' > board/board.js
+```
+
+**Never trust what another player sends.** They can change their game and send any text at any time. So `received` asks the same as `play`: is it their turn, and is there such a field, and is it free? A text that is no number is no field. All else changes nothing. What is worth money is decided by your server: [what it has to do](../tools/scripts/docs/your-server.md).
 
 ## Two players without a network
 
@@ -146,7 +153,7 @@ player 1 on 0: True
 
 ## In your Unity game
 
-You have done [your first script](../unity/first-script.md). Put `Players.cs` and the script, as `board.js.txt`, below `Assets`, and this on an object in place of *Shop Scripts*. `Connection` stands for yours, with three things: your number, a way to send to the others, and an event for what came.
+You have done [your first script](../unity/first-script.md). Put `Players.cs` and `board.ts` below `Assets`, and this on an object in place of *Shop Scripts*. `Connection` stands for yours, with three things: your number, a way to send to the others, and an event for what came.
 
 ```csharp
 using UnityEngine;
