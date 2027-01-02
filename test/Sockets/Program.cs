@@ -26,7 +26,11 @@ static class Program
     {
         public readonly int Tcp,
             Udp;
-        public volatile int Ended;
+        public volatile int Ended,
+            Given;
+
+        // Until then one with W reads nothing.
+        public readonly ManualResetEvent Reads = new ManualResetEvent(false);
         readonly TcpListener guests = new TcpListener(IPAddress.Loopback, 0);
         readonly Socket packets = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
 
@@ -79,15 +83,18 @@ static class Program
             one.Start();
         }
 
-        // R: a reset. G: goes away. C: reads nothing for a second, and says at the end how many bytes came. S: reads nothing for a second, and gives back then. Any other letter: gives back at once.
+        // R: a reset. G: goes away. C: reads nothing for a second, and says at the end how many bytes came. W: the same, and it reads nothing before the test allows it. S: reads nothing for a second, and gives back then. Any other letter: gives back at once, and counts in Given the bytes that have gone.
         void Talk(Socket s)
         {
             var b = new byte[65536];
             try
             {
                 int count = s.Receive(b, 0, 1, SocketFlags.None);
-                bool counts = count > 0 && b[0] == 'C';
-                if (counts || count > 0 && b[0] == 'S')
+                bool counts = count > 0 && (b[0] == 'C' || b[0] == 'W'),
+                    isSlow = count > 0 && b[0] == 'S';
+                if (count > 0 && b[0] == 'W')
+                    Reads.WaitOne(20000);
+                else if (counts || isSlow)
                     Thread.Sleep(1000);
                 if (counts)
                 {
@@ -106,8 +113,12 @@ static class Program
                 }
                 else if (count > 0 && b[0] != 'G')
                     for (; count > 0; count = s.Receive(b))
-                    for (int at = 0; at < count; )
-                        at += s.Send(b, at, count - at, SocketFlags.None);
+                    {
+                        for (int at = 0; at < count; )
+                            at += s.Send(b, at, count - at, SocketFlags.None);
+                        if (!isSlow)
+                            Interlocked.Add(ref Given, count);
+                    }
             }
             finally
             {
@@ -303,9 +314,30 @@ static class Program
         if (isSix)
             return;
 
-        // A megabyte to a server that reads nothing for a second: the buffer gets full, and nothing waits.
+        // How much goes before it is full is the affair of the system: here a megabyte, and on a phone more. So it gets as much as it takes, while the server reads nothing. It is full when a send says so and nothing is on its way any more.
         int s = Connect(Here(server.Tcp));
         Check("connect", s > 0, s);
+        Call("setting", s, 6, 16384);
+        Put(Out, new byte[100000]);
+        int given = Send(s, "W"),
+            last = 0;
+        var watch = Stopwatch.StartNew();
+        while (given < 1 << 28 && (last != -1 || Call("ready", s, 2, 0) != 0) && watch.Elapsed.TotalSeconds < 15)
+            if ((last = Call("send", s, Out, 100000, 0, 0)) > 0)
+                given += last;
+            else if (last < -1)
+                break;
+        Check("full, and it does not wait", last == -1, last + " after " + given + " bytes");
+        server.Reads.Set();
+        Is("there is room again", Until(() => Call("ready", s, 2, 0), 0), 1);
+        Is("one more", Send(s, "x"), 1);
+        Is("the end of much", Call("shutdown", s, 1), 0);
+        string counted = Read(s, (given + 1).ToString().Length);
+        Check("all of it came", counted == (given + 1).ToString(), counted + " of " + (given + 1));
+        Call("close", s);
+
+        // A megabyte to a server that reads nothing for a second, and back.
+        s = Connect(Here(server.Tcp));
         Call("setting", s, 6, 16384);
         var all = new byte[1 << 20];
         new Random(1).NextBytes(all);
@@ -339,7 +371,7 @@ static class Program
         }
         Check(
             "a megabyte to a server that reads slowly, and back",
-            sent == all.Length && came == all.Length && isSame && end == 0 && full > 0 && full < 1000000,
+            sent == all.Length && came == all.Length && isSame && end == 0 && full < 1000000,
             sent + " " + came + " end " + end + ", full " + full
         );
         Call("close", s);
@@ -374,12 +406,22 @@ static class Program
             Call("close", s);
         }
 
+        // Who reads no more still sends. First nothing is on its way to here, and then something comes that nobody reads: a system may take that in another way.
         s = Connect(Here(server.Tcp));
-        Send(s, "xy");
+        int before = server.Given;
+        Send(s, "x");
         Is("its answer is there", Until(() => Call("ready", s, 1, 0), 0), 1);
         Is("no more to here", Call("shutdown", s, 0), 0);
-        Is("nothing to read", Call("receive", s, In, 10, 0, 0), 0);
-        Check("the other way is open", Call("ready", s, 2, 0) == 1 && Send(s, "z") == 1);
+        for (int i = 0; i < 3; i++)
+        {
+            string when = i == 0 ? ", when all was there" : ", when " + i + " came that nobody reads";
+            Is("the answer has gone" + when, Until(() => server.Given - before, i), i + 1);
+            // It is at this socket a moment later.
+            Thread.Sleep(20);
+            Is("nothing to read" + when, Call("receive", s, In, 10, 0, 0), 0);
+            Is("the other way is open" + when, Call("ready", s, 2, 0), 1);
+            Is("and it takes a byte" + when, Send(s, "z"), 1);
+        }
         Call("close", s);
 
         int a = Connect(Here(server.Tcp)),
