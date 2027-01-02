@@ -40,8 +40,7 @@ static class Program
 #if WASM_NO_ASYNC
         return !name.StartsWith("3-", StringComparison.Ordinal)
             && !(
-                name.StartsWith("rust-", StringComparison.Ordinal)
-                && name.IndexOf("-3-", StringComparison.Ordinal) > 0
+                name.StartsWith("rust-", StringComparison.Ordinal) && name.IndexOf("-3-", StringComparison.Ordinal) > 0
             );
 #else
         return true;
