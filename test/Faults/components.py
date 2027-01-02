@@ -29,7 +29,7 @@ SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microso
 
 
 def build(out, sources, *arguments):
-    command = ["dotnet", csc, "-nologo", "-optimize+", "-langversion:9.0", "-warn:0", "-define:WASM_COMPONENTS;NET", "-out:%s" % out, *arguments, *["-r:%s" % d for d in references.glob("*.dll")], *sources]
+    command = ["dotnet", csc, "-nologo", "-optimize+", "-langversion:9.0", "-warn:0", "-define:WASM_COMPONENTS;WASM_SOCKETS;NET", "-out:%s" % out, *arguments, *["-r:%s" % d for d in references.glob("*.dll")], *sources]
     r = subprocess.run(command, capture_output=True, text=True)
     return r.stdout.strip().split("\n")[0] if r.returncode else None
 

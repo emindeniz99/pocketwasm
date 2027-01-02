@@ -1606,7 +1606,7 @@ static class Program
     // A module with a connection of its own, to a server in this program: to those of the field Servers, and it ends with the module.
     static void Connects()
     {
-#if !WASM_NO_SERVICES && !WASM_NO_PAUSE && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && !WASM_NO_PAUSE && WASM_SOCKETS && !UNITY_WEBGL
         var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         server.Start();
         int port = ((System.Net.IPEndPoint)server.LocalEndpoint).Port,
@@ -3404,7 +3404,7 @@ static class Program
     static void Page()
     {
         const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_SOCKETS";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN";
         // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
         Directory.CreateDirectory("ProjectSettings");
         Func<bool, string> begins = isTiny =>
@@ -3459,7 +3459,7 @@ static class Program
         };
         look();
         Is(
-            "Full has all but the six extras, and two questions about servers",
+            "Full has all but the seven extras, and two questions about servers",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -3472,12 +3472,14 @@ static class Program
                 + " "
                 + shows("[ ] Programs for threads (")
                 + " "
+                + shows("[ ] Sockets (")
+                + " "
                 + shows("[ ] The browser's engine (")
                 + " "
                 + shows("[ ] Modules as C# (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True True True True True True True True 8"
+            "True True True True True True True True True 9"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");

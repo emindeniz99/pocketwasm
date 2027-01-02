@@ -76,7 +76,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 
 - A word never changes its meaning. Pass over a word that you do not know.
 - `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them. `atomics`, `stack-switching`, `compact-imports` and `wide-arithmetic` are proposals that a build can take in.
-- `sockets` is there when the app has [the tick of that name](sockets.md), which *Tiny* leaves out. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
+- `sockets` is there when the app has [the tick of that name](sockets.md), which is in neither *Full* nor *Tiny*. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
 - `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
 - [The kit for a live game](live-game.md#apps-of-different-ages) needs no server that thinks: the plan says which of these words a plugin wants, and the app compares. `Imports.CanImport("game", "gift", "i:")` tells whether the game gives a function.
 

@@ -57,7 +57,7 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | programs of WASI 0.2 and 0.3 without links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
 | modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins that ask a server by themselves, over `wasi:http` | the converter. At first it may ask [any server](#plugins-that-ask-a-server) |
-| plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which *Tiny* does not have. Then the converter |
+| plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which is off at first. Then the converter |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
@@ -256,13 +256,15 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
+**Sockets** has a tick of its own and is in neither: it is no part of WebAssembly, and with 108 KB it is the largest part of all. [A connection of a plugin's own](../docs/sockets.md).
+
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
 <a id="modules-from-a-server"></a>**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES` and `WASM_NO_SOCKETS`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_SOCKETS`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_SOCKETS` for sockets, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
 **Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `PocketWasm`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 

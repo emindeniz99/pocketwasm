@@ -16,7 +16,7 @@ node "$here/Check/stage.mjs" "$package" "$work/stage" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
 tiny="$(python3 "$here/parts.py" tiny)"; [ -n "$tiny" ] || { echo "no symbols of Tiny: parts.py"; exit 1; }
-sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS" "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_BROWSER" "$tiny" "$tiny;WASM_NO_LOWERED;WASM_NO_FILES;WASM_NO_TRACES" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "$tiny;WASM_GUESTS" "$tiny;WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS")
+sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS;WASM_SOCKETS" "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_BROWSER" "$tiny" "$tiny;WASM_NO_LOWERED;WASM_NO_FILES;WASM_NO_TRACES" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "$tiny;WASM_GUESTS" "$tiny;WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS")
 play() { # as the editor or not, ticks, the version when it is the oldest
   local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:Line=${3:-}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
@@ -24,7 +24,7 @@ play() { # as the editor or not, ticks, the version when it is the oldest
 }
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
 # A browser has no sockets, whatever the tick says.
-play false "${tiny/;WASM_NO_SOCKETS/};UNITY_WEBGL" || bad=1
+play false "$tiny;WASM_SOCKETS;UNITY_WEBGL" || bad=1
 for editor in true false; do play $editor WASM_GUESTS 2021.3 || bad=1; done
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/pocketwasm-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"

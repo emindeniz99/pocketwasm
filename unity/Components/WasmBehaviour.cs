@@ -65,7 +65,7 @@ namespace PocketWasm
         [Tooltip("For Url: a file that is larger is an error")]
         public float MaxDownloadMegabytes = 64;
 
-#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || WASM_SOCKETS && !UNITY_WEBGL)
         [Tooltip(
             "The servers that the module may ask by itself, over wasi:http or with a connection of its own. *: any, over https or a connection. http://*: any over http without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
@@ -140,7 +140,7 @@ namespace PocketWasm
         public readonly WasiHttp Http;
         UnityHttp net;
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
         /// <summary>The connections of the module, to those of <see cref="Servers"/>. They end with the module.</summary>
         public readonly Sockets Sockets = new Sockets();
 #endif
@@ -157,7 +157,7 @@ namespace PocketWasm
             Http = new WasiHttp(HttpRules, (q, answer) => Net().Send(q, answer));
             Http.AddTo(imports);
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
             Sockets.AddTo(imports);
 #endif
 #endif
@@ -885,7 +885,7 @@ namespace PocketWasm
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Clear();
 #endif
 #if !WASM_NO_URL
@@ -1209,7 +1209,7 @@ namespace PocketWasm
                 if (one == "http")
                     Net();
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Clear();
             Sockets.Hosts = Servers;
             Sockets.Refused = Refuse;
@@ -1245,7 +1245,7 @@ namespace PocketWasm
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Update();
 #endif
 #if !WASM_NO_URL && (!UNITY_WEBGL || UNITY_EDITOR)
@@ -1498,7 +1498,7 @@ namespace PocketWasm
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
-#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || WASM_SOCKETS && !UNITY_WEBGL)
         void Refuse(string why)
         {
             if (HasLine(why.Length))

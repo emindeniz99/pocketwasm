@@ -51,7 +51,7 @@ PARTS = [
     ("Services: time, random bytes, streams and files for programs", "WASM_NO_SERVICES", "with the files"),
     ("Files for programs", "WASM_NO_FILES", "and [files.wasm](../plugins/files/README.md) beside it, which can come from a server"),
     ("WASI without files", "WASM_NO_WASI", ""),
-    ("Sockets for plugins", "WASM_NO_SOCKETS", "nearly all of it is .NET's own code. Not in *Tiny* and never in WebGL: [docs/sockets.md](sockets.md)"),
+    ("Sockets for plugins", "`WASM_SOCKETS`", "nearly all of it is .NET's own code. A tick of its own, in neither *Full* nor *Tiny*, and never in WebGL: [docs/sockets.md](sockets.md)"),
     ("Kept modules (Loader)", "WASM_NO_LOADER", "programs that already use files get it for almost nothing"),
     ("Modules from a server, in the component", "WASM_NO_URL", ""),
     ("Signatures with Ed25519", "`WASM_SIGNATURES`", "no expert has checked it"),
