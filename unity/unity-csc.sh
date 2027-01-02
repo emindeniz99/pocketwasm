@@ -30,6 +30,13 @@ for kind in ${KINDS:-editor player}; do
   fi
   [ "$kind" != editor ] || csc "$o/PocketWasm.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
   [ "${ONLY:-}" != package ] || continue
+  # The kit for a live game and the classes of its guide, as a game has them in Assets.
+  if [[ "$d" != *WASM_NO_URL* ]]; then
+    core="$(cd "$(dirname "$0")/.." && pwd)"; rm -rf "$o/live"; mkdir -p "$o/live"; cp "$core"/samples/live-game/*.cs "$core/src/PocketWasm/Checks.cs" "$o/live/"; more=(); pages=(ShopPrices)
+    [[ "$d" != *WASM_GUESTS* || "$d" = *WASM_NO_GUEST_SCRIPTS* ]] || { more=("-analyzer:$package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll"); pages+=(PriceScript GameScripts); }
+    for one in "${pages[@]}"; do awk -v "begin=\`\`\`csharp $one.cs" '$0 == begin { on = 1; next } /^```/ { on = 0 } on' "$core/docs/live-game.md" > "$o/live/$one.cs"; done
+    csc "$o/live.dll" "$o/live" "-define:$d" "${more[@]}" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
+  fi
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
     more=(); [[ "$d" != *WASM_GUESTS* ]] || more=("-analyzer:$package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll")

@@ -32,6 +32,8 @@ AGREED = {
                "Phones have the files of plugins under the name that this code makes, and plugins of a server bring files.wasm in a section that it looks for. With another name both are lost to an app that updates: leave the names as they are, or look for the old ones too."),
     "limits": ([("samples/live-game/LivePlugins.cs", "switch (words[0])", "this app does not know the limit")],
                "Plans on servers name these limits, and apps of before read them. A name keeps its meaning, and a new limit gets a new one, here and in publish.mjs."),
+    "texts": ([("samples/live-game/LivePlugins.cs", "byte[] said = ", ";"), ("samples/live-game/LivePlan.cs", "public bool Is(byte[] file)", "}"), ("samples/live-game/publish.mjs", "sums = { bytes", "\n")],
+              "Apps that are out look at the scripts of a plan with this sum and this signature. Another form gets another name in the line, beside the old one, or no such app takes a script any more."),
     "compiled": ([("src/PocketWasm/Compiled.cs", None, None)],
                  "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form2, as Form3, there and in Writer.cs. An old file is an error of the compiler then."),
 }

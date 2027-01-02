@@ -48,7 +48,7 @@ Ideas to talk over first, and nothing is decided:
 - **The texts:** shorter, so that somebody knows after ten seconds what it is for.
 - **The page of the events:** clearer what one changes, and what then happens in the game.
 - **The guides** find their place in the menu by themselves, and the reports of research get a part of their own.
-- **Two lists on a server with a switch,** `all.json` for events and `live.json` for plugins, could be one. Scripts as text come into `live.json` first, for they have no switch today.
+- **Two lists on a server with a switch,** `all.json` for events and `live.json` for plugins and scripts, could be one. An event could be a line there: the version, the percent, the way back and the SHA-256 are the same. What stands against it is in the order of an event: each one is signed for itself, with its begin, its end and the most that it may give, a person says yes to it, and apps that are out read `all.json`. So the order would stay as it is, as a text of its own that a line names, and both lists would have to be on the server for years.
 - **The page of the events in Safari:** after *Full screen* and *Close* the strip behind the clock is a little darker until one scrolls.
 
 The page itself is plain files, on GitHub Pages at first.

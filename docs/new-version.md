@@ -302,7 +302,7 @@ Keep the upload folder, in git or on the server: an app that keeps its script ha
 | updates to app 2 | those of folder 2 at the next start, and needs a network for it |
 | installs app 2 | those of folder 2 |
 
-A script as text has such a folder from [the look before an upload](#look-before-you-upload).
+A script as text has such a folder from [the look before an upload](#look-before-you-upload). With the kit one folder is enough: `publish.mjs ... --only from-2.1` is for app 2.1 and later, [and older apps keep the version before](live-game.md#scripts-as-text).
 
 **Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
 

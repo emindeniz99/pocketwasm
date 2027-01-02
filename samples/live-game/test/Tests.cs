@@ -178,6 +178,8 @@ static class Tests
         Calls();
         ScriptCalls(File.ReadAllBytes(a[2]));
         AllScripts(a[2]);
+        Texts();
+        Scripts(a[2], a[3]);
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
         Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
@@ -558,7 +560,7 @@ static class Tests
         Is("and then version 3", Second(), "300");
 
         // Off, for who plays now.
-        Is("off", Publish("--off"), "ALL PLUGINS ARE OFF, shop 3: 100 percent, shop 1: 100 percent");
+        Is("off", Publish("--off"), "ALL PLUGINS AND TEXTS ARE OFF, shop 3: 100 percent, shop 1: 100 percent");
         Is("who plays has it until the game looks", Now(), "300");
         live.Look();
         Scene.Frame();
@@ -976,7 +978,7 @@ static class Tests
         New(1, "good", "");
         Is("a number once", New(1, "better").Contains("take the next number"), true);
         Is("no way back", Publish("shop --back").Contains("there is no version before"), true);
-        Is("no such plugin", Publish("shpo --off"), "no plugin is called shpo");
+        Is("no such plugin", Publish("shpo --off"), "nothing is called shpo");
         Is("a percent", Publish("shop --percent 1000"), "--percent is a whole number from 0 to 100");
         Publish("shop --percent 100");
         New(2, "better", "--percent 10");
@@ -1382,6 +1384,530 @@ static class Tests
         Publish("scripts --off");
         price();
         Is("scripts, off", price(), 10.0);
+    }
+
+    // A game with a place for one text, and what it got.
+    sealed class Reader : MonoBehaviour
+    {
+        public static readonly List<string> Got = new List<string>();
+        public static Dictionary<string, string> Died;
+
+        void Start()
+        {
+            live.UseText("prices", Use, () => Got.Add("none"));
+        }
+
+        static void Use(string text)
+        {
+            Got.Add(text);
+            // Where a phone ends the app, no line of C# runs any more: what it has kept until now is all.
+            if (text == "dies")
+                Died = new Dictionary<string, string>(PlayerPrefs.OnDisk);
+            if (text == "says")
+                live.Failed("prices", new ArgumentException("Ada"));
+            if (text == "throws")
+                throw new ArgumentException("Ada");
+        }
+    }
+
+    static void Frames(int count)
+    {
+        for (int i = 0; i < count; i++)
+            Scene.Frame();
+        Take();
+    }
+
+    // What the game got since somebody asked.
+    static string Got()
+    {
+        string all = string.Join(",", Reader.Got);
+        Reader.Got.Clear();
+        return all;
+    }
+
+    // One start of the app.
+    static string Read(int frames = 8, string key = "")
+    {
+        Begin(0, key);
+        Reader.Got.Clear();
+        new GameObject().AddComponent<Reader>();
+        Frames(frames);
+        return Got();
+    }
+
+    static string Text(int version, string text, string more = "--percent 100", string name = "prices.json")
+    {
+        string file = Path.Combine(top, name);
+        File.WriteAllText(file, text);
+        return Publish("prices " + version + " " + file + " " + more);
+    }
+
+    static string Failures()
+    {
+        return PlayerPrefs.All.TryGetValue("live.failed", out string all) ? all.Trim() : "";
+    }
+
+    // A text has all that a plugin has.
+    static void Texts()
+    {
+        Fresh();
+        Is("no text yet", Read(), "none");
+        Is("the first text", Text(1, "one"), "prices 1: 100 percent");
+        Is("the first start of all waits for the server", Read(), "one");
+        UnityWebRequest.IsDown = true;
+        Is("without a network", Read(), "one");
+        UnityWebRequest.IsDown = false;
+        Text(2, "two");
+        Read(0);
+        Frames(8);
+        Is("version 2 waits for the next start", Got(), "one");
+        Is("and is there", Read(), "two");
+        Publish("prices --back");
+        live.Look();
+        Frames(4);
+        Is("back, for who plays", Got(), "one");
+        Publish("prices --off");
+        live.Look();
+        Frames(4);
+        Is("off, for who plays", Got(), "none");
+        live.Look();
+        Frames(4);
+        Is("it is said once", Got(), "");
+        UnityWebRequest.IsDown = true;
+        Is("off stays off", Read(), "none");
+        UnityWebRequest.IsDown = false;
+        Publish("prices --on");
+        Read();
+        Is("on again", Read(), "one");
+        Answer("{\"off\":true}");
+        live.Look();
+        Frames(4);
+        Is("all off by hand", Got(), "none");
+        // What the plan does not name any more goes from the phone.
+        Upload();
+        Text(3, "three");
+        Read();
+        Read();
+        Text(4, "four");
+        Read();
+        Read();
+        Is(
+            "what the phone keeps",
+            string.Join(" ", Directory.GetFiles("persistent").Select(Path.GetFileName).OrderBy(x => x)),
+            "live-prices.3 live-prices.4"
+        );
+
+        // Ten percent: a player who is among them and one who is not.
+        Text(5, "five", "--percent 10");
+        string[] players = Enumerable.Range(0, 2000).Select(i => "player " + i).ToArray();
+        string few = players.First(x => LivePlan.PartOf(x, "prices") == 9),
+            others = players.First(x => LivePlan.PartOf(x, "prices") == 10);
+        foreach (var (player, wanted) in new[] { (few, "five"), (others, "four") })
+        {
+            PlayerPrefs.All["live.player"] = player;
+            Read();
+            Is("some percent: " + player, Read(), wanted);
+        }
+
+        // A version that throws, one that says it failed while it starts, and one in which the app ends.
+        foreach (string bad in new[] { "throws", "says" })
+        {
+            Fresh();
+            sent.Clear();
+            Text(1, "one");
+            Read();
+            Read();
+            Text(2, bad);
+            Read();
+            Is(bad + ", the first time", Read(), bad + ",one");
+            Is(
+                "the Console says it, and where",
+                Lines().StartsWith("Error: prices.2.json: System.ArgumentException: Ada\n   at Tests.Reader.Use")
+                    || bad == "says",
+                true
+            );
+            Is("it is not kept", File.Exists("persistent/live-prices.2"), false);
+            Is(bad + ", the second time", Read(), bad + ",one");
+            Is("and no more", Read(), "one");
+            UnityWebRequest.IsDown = true;
+            Is("without a network too", Read(), "one");
+            UnityWebRequest.IsDown = false;
+            Is(
+                "one report, without a name",
+                sent.Count
+                    + " "
+                    + sent[0].Contains("\"report\":\"error: an error of the game\"")
+                    + sent[0].Contains("Ada"),
+                "1 TrueFalse"
+            );
+            Text(3, "three");
+            Read();
+            Is(bad + ", repaired", Read(), "three");
+        }
+        Fresh();
+        Text(1, "one");
+        Read();
+        Read();
+        Text(2, "dies");
+        Read();
+        for (int i = 0; i < 2; i++)
+        {
+            Read();
+            PlayerPrefs.All.Clear();
+            foreach (var x in Reader.Died)
+                PlayerPrefs.All[x.Key] = x.Value;
+            File.Delete("persistent/live-prices.2");
+            Is("the app ended in version 2", Read(), "one");
+            Is(
+                "the Console says that",
+                Lines(),
+                "Error: prices.2.json: version 2 ended the last time. The next start tries it again"
+            );
+        }
+        Is("the app ended twice", Read() + " " + Failures(), "one prices/2 prices/2");
+        Is("a report of it", sent.Last().Contains("the app ended in this version"), true);
+
+        // Half a file has no error on iPhones with Unity up to 6000.4, and can be a whole script.
+        Fresh();
+        Text(1, "one");
+        Read();
+        Read();
+        const string script = "let a = 1\na = 2\n";
+        Text(2, script, name: "prices.js.txt");
+        Is(
+            "another kind of file under this name does not get out",
+            File.Exists(Path.Combine(folder, "prices.2.js")),
+            false
+        );
+        Fresh();
+        Text(1, "let a = 0", name: "prices.js");
+        Read();
+        Read();
+        Text(2, script, name: "prices.js.txt");
+        string at = Address + "prices.2.js";
+        byte[] whole = UnityWebRequest.Server[at];
+        Read();
+        for (int length = 0; length < whole.Length; length++)
+        {
+            UnityWebRequest.Server[at] = whole.Take(length).ToArray();
+            Is("cut off at " + length, Read(), "let a = 0");
+        }
+        Is(
+            "it says so",
+            Lines(),
+            "Error: prices.2.js: could not load it: its 15 bytes are not the 16 that live.json names"
+        );
+        Is(
+            "the team hears of it",
+            sent.Last().Contains("error: Load, its 0 bytes are not the 16 that live.json names"),
+            true
+        );
+        UnityWebRequest.Server[at] = Encoding.UTF8.GetBytes(script.Replace('2', '3'));
+        Is("another file with the same name and length", Read(), "let a = 0");
+        UnityWebRequest.Server[at] = Encoding.UTF8.GetBytes(script + "\n");
+        Is(
+            "a longer one",
+            Read() + Lines(),
+            "let a = 0Error: prices.2.js: could not load it: the handler took no more"
+        );
+        UnityWebRequest.Server.Remove(at);
+        Is("none", Read(), "let a = 0");
+        Is("nothing of that counts against version 2", Failures(), "");
+        Upload();
+        Is("the right one", Read(), script);
+        UnityWebRequest.Server[at] = Encoding.UTF8.GetBytes(script.Replace('2', '3'));
+        Is("who has it does not ask again", Read(), script);
+        File.WriteAllText("persistent/live-prices.2", "let a = 9");
+        Is("somebody changed it on the phone", Read(), "let a = 0");
+        Upload();
+        Is("it comes again", Read(), script);
+        // Somebody takes the file away by hand and publishes the same number once more.
+        Publish("prices --back");
+        File.Delete(Path.Combine(folder, "prices.2.js"));
+        Text(2, "let a = 5", name: "prices.js");
+        Read();
+        Is("the same number with another text", Read(), "let a = 5");
+
+        // The file is on its way while the game looks at the plan again.
+        Fresh();
+        Text(1, "one");
+        Read();
+        Text(2, "two");
+        Read();
+        UnityWebRequest.Asked = 0;
+        UnityWebRequest.IsSilent = true;
+        Is("on its way", Read(), "");
+        UnityWebRequest.IsSilent = false;
+        Frames(4);
+        Is("it comes once", Got() + " " + UnityWebRequest.Asked, "two 2");
+        File.Delete("persistent/live-prices.2");
+        Publish("prices --off");
+        UnityWebRequest.IsSilent = true;
+        Read();
+        UnityWebRequest.IsSilent = false;
+        Frames(4);
+        Is("the plan says off, and then the file is there", Got(), "none");
+
+        // Unity asks no server over http. Nobody waits for an answer then.
+        Fresh();
+        Text(1, "\uFEFFone");
+        Read();
+        Is("without the mark at the front of a file", Read(), "one");
+        File.Delete("persistent/live-prices.1");
+        Begin(0);
+        live.Address = Address.Replace("https", "http");
+        // As from an Awake, in front of the kit's own Start.
+        live.UseText("prices", Reader.Got.Add, () => Reader.Got.Add("none"));
+        Reader.Got.Clear();
+        Frames(4);
+        Is(
+            "an address with http",
+            Got() + Lines(),
+            "noneWarning: live.json did not come, and what this phone knows goes on: Insecure connection not allowed | Error: prices.1.json: could not load it: Insecure connection not allowed"
+        );
+
+        // A phone without room.
+        Fresh();
+        Text(1, "one");
+        Directory.CreateDirectory("persistent/live-prices.1");
+        Read();
+        string got = Read();
+        Is(
+            "no room for the text",
+            got + Lines().StartsWith("Warning: prices.1.json: could not keep it, so the next start loads it again: "),
+            "oneTrue"
+        );
+
+        // Apps and plans of other ages. An app that does not ask for the text has its plugin as before.
+        Fresh();
+        New(1, "good");
+        Text(1, "one");
+        Start();
+        UnityWebRequest.Asked = 0;
+        Is("an app that knows nothing of the text", Start() + " " + UnityWebRequest.Asked + Lines(), "100 1");
+        foreach (
+            string line in new[]
+            {
+                "{\"name\":\"shop\",\"version\":1,\"file\":\"shop.1.wasm\",\"percent\":100}",
+                "{\"name\":\"prices\",\"version\":1,\"file\":\"prices.1.json\",\"percent\":100}",
+                "{\"name\":\"prices\",\"version\":1,\"file\":\"prices.1.json\",\"percent\":100,\"bytes\":3,\"sha256\":null,\"signature\":null,\"needs\":null}",
+            }
+        )
+        {
+            PlayerPrefs.All.Clear();
+            Answer("{\"live\":1,\"plugins\":[" + line + "]}");
+            Read();
+            Is("a plan that says nothing of this text: " + line, Read(), "none");
+        }
+        foreach (
+            var (app, asks, wanted) in new[]
+            {
+                ("2.1", "from-2.1", "two"),
+                ("2.1", "from-2", "two"),
+                ("2.1", "from-2.1.0", "two"),
+                ("2.1", "from-2.1.1", "one"),
+                ("2.1", "from-2.2", "one"),
+                ("2.1", "from-3", "one"),
+                ("2.10", "from-2.9", "two"),
+                ("2.9", "from-2.10", "one"),
+                ("2.1 beta", "from-2.1", "two"),
+                ("2.1.7.4", "from-2.1.7.5", "one"),
+                ("three", "from-1", "one"),
+                ("2.1", "app-2.1+other", "two"),
+                ("2.1", "slow", "one"),
+            }
+        )
+        {
+            Fresh();
+            Application.version = app;
+            Text(1, "one");
+            Text(2, "two", "--percent 100 --only " + asks);
+            Read();
+            Is(
+                "app " + app + ", and the text wants " + asks,
+                Read() + Failures() + (Lines().Contains(" wants ") ? " passed over" : ""),
+                wanted + (wanted == "one" ? " passed over" : "")
+            );
+        }
+        Application.version = "2.1";
+        Is(
+            "publish says who has it",
+            Publish("").Replace("slow", "from-2.1"),
+            "prices 2: 100 percent, only for phones with from-2.1. The others have version 1, prices 1: 100 percent"
+        );
+
+        // With a key in the app. A signature is for one name, one version and one text.
+        string key = File.ReadAllText(Path.Combine(top, "key.txt")),
+            signs = "--percent 100 --key " + top + "/key.pem";
+        Fresh();
+        Text(1, "one", signs);
+        Read(key: key);
+        Is("signed", Read(key: key), "one");
+        Text(2, "two");
+        Read(key: key);
+        Is("not signed", Read(key: key), "one");
+        Is(
+            "the Console says why",
+            Lines(),
+            "Error: prices.2.json: could not load it: the key of this app did not sign it, or the app lacks the tick Signed modules"
+        );
+        Publish("prices --back");
+        Text(3, "three", signs);
+        string plan = File.ReadAllText(Path.Combine(folder, "live.json"));
+        foreach (
+            var (what, changed) in new[]
+            {
+                ("another version", plan.Replace("\"version\": 3", "\"version\": 4")),
+                (
+                    "the signature of another text",
+                    plan.Replace("prices.1.json", "prices.3.json").Replace("\"version\": 3", "\"version\": 1")
+                ),
+                (
+                    "no Base64",
+                    System.Text.RegularExpressions.Regex.Replace(plan, "\"signature\": \"..", "\"signature\": \"??")
+                ),
+            }
+        )
+        {
+            Is(what + " is another plan", changed == plan, false);
+            Answer(changed);
+            Read(key: key);
+            Is("with " + what, Read(key: key).Contains("three"), false);
+        }
+        Answer(plan);
+        Read(key: key);
+        Is("as it was signed", Read(key: key), "three");
+
+        // publish.mjs says no.
+        Fresh();
+        Is("an empty text", Text(1, " \n").EndsWith("is empty"), true);
+        File.WriteAllBytes(Path.Combine(top, "latin.json"), new byte[] { 0x22, 0xe4, 0x22 });
+        Is("another alphabet", Publish("prices 1 " + top + "/latin.json").EndsWith("is no text in UTF-8"), true);
+        Is("a limit", Text(1, "one", "--megabytes 8").StartsWith("a text has no limits"), true);
+        Is("a name", Publish("Prices 1 " + top + "/prices.json"), "a name has small letters, digits and -");
+        Is("a word that nobody has", Text(1, "one", "--only from-next").Contains("from-2.1"), true);
+        Is("nothing is left of it", Directory.Exists(folder), false);
+        Text(1, "one");
+        Is("a limit later", Publish("prices --megabytes 8").StartsWith("a text has no limits"), true);
+        Is("the same number", Text(1, "two").Contains("take the next number"), true);
+        Is(
+            "a plugin under this name",
+            Publish("prices 2 " + top + "/modules/good.wasm").Contains("take another name"),
+            true
+        );
+        New(1, "good");
+        Is(
+            "a text under that of a plugin",
+            Publish("shop 2 " + top + "/prices.json").Contains("take another name"),
+            true
+        );
+        File.WriteAllText(Path.Combine(top, "wrong.ts"), "enum Kind { sword }");
+        Is("more than a type", Publish("other 1 " + top + "/wrong.ts").Contains("wrong.ts:1:1: "), true);
+    }
+
+    // A script from the page, as its team writes it, in an app that knows the name "prices" and nothing else of it: the class of the page, and the engine of the package.
+    static void Scripts(string quickjs, string lua)
+    {
+        PriceScript game = null;
+        double price(string engine = null)
+        {
+            Begin(0);
+            game = new GameObject().AddComponent<PriceScript>();
+            game.Live = live;
+            game.Engine = ScriptableObject.CreateInstance<WasmFile>();
+            typeof(WasmFile)
+                .GetField("bytes", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(game.Engine, File.ReadAllBytes(engine ?? quickjs));
+            Frames(8);
+            return game.Price("sword", 100);
+        }
+        string page = Path.Combine(top, "page");
+        Fresh();
+        Is("no script yet", price(), 100.0);
+        Is("a script in TypeScript", Publish("prices 1 " + page + "/prices.ts --percent 100"), "prices 1: 100 percent");
+        Is("it is JavaScript on the server", File.ReadAllText(folder + "/prices.1.js").Contains(": string"), false);
+        price();
+        Is("the script", price() + " " + game.Price("shield", 100), "50 100");
+        game.Player.Level = 5;
+        Is("it asks the game", game.Price("sword", 100), 100.0);
+        // Its first line throws, and the name of a player is in it.
+        sent.Clear();
+        PlayerPrefs.All.Remove("live.reports");
+        Text(2, "const a: number = 1\nthrow new TypeError('Limit: Ada')", name: "prices.ts");
+        price();
+        Is("a script that throws at its start", price(), 50.0);
+        Is(
+            "what the team reads",
+            sent.Last().Split("\"last\"")[0],
+            "{\"name\":\"prices\",\"report\":\"error: TypeError\\nline: <eval> (prices:2:11)\\n    at <eval> (prices:2:11)\","
+        );
+        Is(
+            "the Console has all of it",
+            Lines().StartsWith("Error: prices.2.js: prices:2:11: TypeError: Limit: Ada"),
+            true
+        );
+        price();
+        price();
+        Is("twice is enough", Failures() + Lines(), "prices/2 prices/2");
+        // The tenth call.
+        Publish("prices --back");
+        Text(
+            3,
+            "let calls = 0\nfunction price() { if (++calls == 10) throw new Error('Ada'); return 3 }",
+            name: "prices.js"
+        );
+        price();
+        Is("a script that throws in its tenth call", price(), 3.0);
+        string nine = "";
+        for (int i = 0; i < 9; i++)
+            nine += game.Price("sword", 100) + " ";
+        Is("the price of the game for a moment", nine, "3 3 3 3 3 3 3 3 100 ");
+        Scene.Frame();
+        Is("the version before", game.Price("sword", 100), 50.0);
+        Is("one failure", Failures(), "prices/2 prices/2 prices/3");
+        // An endless one, and one that fails behind an await.
+        Publish("prices --back");
+        PlayerPrefs.All.Remove("live.reports");
+        Text(4, "function price() { for (;;); }", name: "prices.js");
+        price();
+        Is("an endless script", price(), 100.0);
+        Frames(1);
+        Is("the version before it", game.Price("sword", 100), 50.0);
+        Is("the report says what it was", sent.Last().Contains("\"report\":\"error: Limit, out of fuel"), true);
+        Publish("prices --back");
+        Text(5, "async function later() { await null; throw new RangeError('Ada') }\nlater()", name: "prices.js");
+        price();
+        Is("a mistake behind an await", price(), 50.0);
+        Is(
+            "its report",
+            sent.Last().Contains("error: RangeError") + " " + sent.Any(x => x.Contains("Ada")),
+            "True False"
+        );
+        Publish("prices --back");
+        // A mistake that the engine finds before it runs a line.
+        Text(6, "function price( { return 1 }", name: "prices.js");
+        price();
+        Is("no script at all", price(), 50.0);
+        Is("the report has the place", sent.Last().Contains("error: SyntaxError\\nline: prices:1:28\\n"), true);
+
+        Fresh();
+        Publish("prices 1 " + page + "/prices.lua --percent 100");
+        price(lua);
+        Is("the same in Lua", price(lua) + " " + game.Price("shield", 100), "50 100");
+        Text(2, "function price(item, usual)\n  error('Limit: Ada')\nend", name: "prices.lua");
+        price(lua);
+        PlayerPrefs.All.Remove("live.reports");
+        Is("a mistake in Lua", price(lua), 100.0);
+        Frames(1);
+        Is("the version before in Lua", game.Price("sword", 100), 50.0);
+        Is(
+            "the report of Lua",
+            sent.Last()
+                .Contains(
+                    "\"error: Error\\nline: prices:2: in function 'price'\\n    at prices:2: in function 'price'\""
+                ),
+            true
+        );
     }
 
     static string[] hides = new string[0];

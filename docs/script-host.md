@@ -9,6 +9,7 @@
 | how a script waits for the player | [Answers that come later](#answers-that-come-later) |
 | how a press or a timer reaches a script | [One function for all that happens](#one-function-for-all-that-happens) |
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
+| how your server sends a script, with a switch and a way back | [A live game](live-game.md#scripts-as-text) |
 | how to start without a long frame | [Start over many frames](#start-over-many-frames) |
 | how to start faster | [Save the start](#save-the-start), [many scripts in a file that has started](#many-scripts-in-a-file-that-has-started) |
 | how to load new scripts without closing the app | [Begin the scripts anew](#begin-the-scripts-anew) |
@@ -264,7 +265,7 @@ An engine reads scripts anew at each start of the game, and it cannot do that in
 | the download, with Brotli | 251 KB for the engine once, 123 KB for the scripts | 673 KB, and again for each new version |
 | memory of the engine | 3.1 MB | 3.1 MB, and the file of 2.8 MB beside it |
 
-100 KB of JavaScript take 0.2 to 0.4 seconds of that phone, 100 KB of Lua 0.2. Below that send text. [How it was measured](research/2026-12-31-scripts-of-a-whole-game.md)
+100 KB of JavaScript take 0.2 to 0.4 seconds of that phone, 100 KB of Lua 0.2. Below that [send text](live-game.md#scripts-as-text). [How it was measured](research/2026-12-31-scripts-of-a-whole-game.md)
 
 1. **For each app that you release** write down what its classes are, in a test or in the editor, and keep the file:
 

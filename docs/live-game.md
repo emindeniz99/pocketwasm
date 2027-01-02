@@ -7,15 +7,15 @@ For a team that ships this engine once and keeps the game for years. It says wha
 | | Switch, versions and reports |
 |---|---|
 | events of [the panel or of tools/scripts](../tools/scripts/README.md) | are there already: [when your game is with players](../tools/scripts/docs/after-release.md) |
-| plugins of your own, as `.wasm` files in Unity | the kit on this page, [samples/live-game](../samples/live-game) |
+| plugins of your own, as `.wasm` files in Unity, [your scripts](#scripts-as-text) in TypeScript, JavaScript or Lua, and any other text | the kit on this page, [samples/live-game](../samples/live-game) |
 
-The kit does not take scripts as text, and it is C# of your game: change it as you like.
+The kit is C# of your game: change it as you like.
 
 ## What the kit does
 
 Your server has a small file, `live.json`. The game asks for it at the start, when the player comes back, and every five minutes, and keeps it.
 
-- **A switch:** all plugins off, or one, for everybody. It also holds at the next start without a network.
+- **A switch:** all plugins and scripts off, or one, for everybody. It also holds at the next start without a network.
 - **Some players first:** 1, 10, then 100 percent. A player stays in the same part, so who has it at 10 has it at 100.
 - **A way back by itself:** a version that fails at two starts is left alone on that phone. The version before takes its place, and when that one fails too, the game goes on without the plugin.
 - **An older app keeps the version before** when the new one wants a function or a part of the engine that this app does not have.
@@ -27,7 +27,7 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*, which *Full* and *Tiny* have. Take *Signed modules* too, and [make a key](../unity/server.md).
 2. Copy four files into `Assets`: `LivePlan.cs`, `LivePlugins.cs` and `LastCalls.cs` of `samples/live-game`, and `Checks.cs` of `src/PocketWasm`.
 3. Put **Live Plugins** on an object. **Address** is a folder on your server, such as `https://example.com/1/`. **Reports** may stay empty.
-4. Say what the plugin is for, and what the game does without it:
+4. Say what the plugin is for, and what the game does without it. For a script [the class is another one](#scripts-as-text):
 
 ```csharp ShopPrices.cs
 using LiveGame;
@@ -75,21 +75,21 @@ node samples/live-game/publish.mjs LIVE shop --requests-in-minute 30       # any
 node samples/live-game/publish.mjs LIVE shop --servers "a.example b.example"  # whom it may ask: these two alone
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
-node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
+node samples/live-game/publish.mjs LIVE --off                              # no plugin and no script at all
 node samples/live-game/publish.mjs LIVE --on                               # all that were on before
 node samples/live-game/publish.mjs LIVE --look-again-seconds 60            # the game asks each minute, and not every five
 ```
 
 **`--off` holds at once, `--on` one start later.** The first start only hears of it, and the next one has the plugin. The kit does not wait for the server when it knows "off": while something is wrong, no player should stand in front of a start that waits.
 
-`LIVE` is a folder on your computer. Upload the `.wasm` files first and `live.json` last. Leave out `--key` when you have none.
+`LIVE` is a folder on your computer. Upload the plugins and scripts first and `live.json` last. Leave out `--key` when you have none.
 
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
 - **The servers that a plugin may ask** stand in the plan too, with `--servers`, in place of *Servers* of your `Prepare`. `"*"` is any over https, which an app that says nothing has already, `none` is nobody, and 0 takes the list out again. So an app that was released with a list does not need an update for a new server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
-- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, say which servers they may ask, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, say which servers they may ask, and choose among the versions that you signed. They cannot bring one of their own when you have a key, and no script either.
 
 ### The limits of a plugin
 
@@ -121,9 +121,105 @@ A plugin that opens files has a folder on the phone with the name that you gave 
 - **The version before finds the files of the newer one,** when a phone goes back. So write a new form of a file under a new name.
 - **To delete what a plugin kept,** publish a version that does it, or call `plugin.DeleteFiles()` in your C#, such as for an account that the player deletes.
 
+## Scripts as text
+
+Your server sends a script in TypeScript, JavaScript or Lua as it sends a plugin: a line in the same `live.json`, from the same `publish.mjs`. So it has the switch, the first percent of players, the way back and the reports too.
+
+1. [Build the kit in](#build-it-in), and tick *One class for all guests* in *Project Settings > WebAssembly*.
+2. Write a class that runs the script, and that says what the game does without it:
+
+```csharp PriceScript.cs
+using System;
+using LiveGame;
+using PocketWasm;
+using UnityEngine;
+
+[Guest("player")]
+public sealed partial class PlayerForScripts    // what scripts may use
+{
+	public int Level { get; set; } = 7;
+}
+
+public class PriceScript : MonoBehaviour
+{
+	public LivePlugins Live;
+	public WasmFile Engine;    // quickjs.wasm
+	public readonly PlayerForScripts Player = new PlayerForScripts();
+	ScriptHost scripts;    // null: the game goes on without the script
+
+	void Start() { Live.UseText("prices", Begin, () => scripts = null); }
+
+	void Begin(string text)
+	{
+		scripts = null;
+		var next = new ScriptHost().Add(Player);
+		next.Failed += e => Live.Failed("prices", e);    // mistakes behind an await
+		var store = new Store(new Limits { Fuel = 20_000_000, Bytes = 32 << 20 });
+		var engine = new Instance(Engine.Module, next.AddTo(new Imports()), store);
+		engine.Call("_initialize");
+		next.Start(engine);
+		next.Run(text, "prices");
+		scripts = next;
+	}
+
+	void Update() { scripts?.Update(); }
+
+	public double Price(string item, double usual)
+	{
+		if (scripts == null)
+			return usual;
+		try { return Math.Max(1, Convert.ToDouble(scripts.Call("price", item, usual))); }
+		catch (Exception e) { Live.Failed("prices", e); return usual; }
+	}
+}
+```
+
+3. Put *Price Script* on an object. Pull the object with **Live Plugins** onto *Live*, and `quickjs.wasm` from *Packages > WebAssembly > Engines* onto *Engine*.
+4. Write the script, `prices.ts`:
+
+```ts prices.ts
+function price(item: string, usual: number): number {
+  return item === 'sword' && player.level > 5 ? usual / 2 : usual
+}
+```
+
+5. Publish it. TypeScript becomes JavaScript here, and nobody checks the types: [your editor does](script-host.md#in-an-editor).
+
+```sh
+node samples/live-game/publish.mjs LIVE prices 1 prices.ts                 # version 1, for 1 percent
+node samples/live-game/publish.mjs LIVE prices --percent 100               # for all
+node samples/live-game/publish.mjs LIVE prices --back                      # everybody goes back to the version before
+node samples/live-game/publish.mjs LIVE prices --off                       # nobody has the script
+```
+
+**In Lua** the class and the commands are the same, with `lua.wasm` on *Engine* and a file `prices.lua`:
+
+```lua prices.lua
+function price(item, usual)
+  if item == "sword" and player.level > 5 then return usual / 2 end
+  return usual
+end
+```
+
+**A text that is no script** goes the same way, such as your settings in JSON, and needs no engine and no tick:
+
+```csharp
+Live.UseText("settings", text => settings = JsonUtility.FromJson<Settings>(text), () => settings = new Settings());
+```
+
+- **What counts as a failure:** an exception out of your `Begin`, a call of `Live.Failed`, and an app that ends in the first `Begin` of a version. The next frame has the version before, and after two failures the phone leaves the version alone. The report says the place in the script, and has no last calls: the kit does not see them.
+- **`Begin` comes again** with the text of another version. Make a new engine, as here: the old one still has the old script in it. What the script showed is still there: [begin anew](script-host.md#begin-the-scripts-anew).
+- **A new version comes at the next start,** off and back at once, as for a plugin.
+- **Half a file never runs.** `live.json` has the SHA-256 of each text. What was cut off on the way, or is another file under the same name, counts as a file that did not come: the version before runs, and you get a report. So your server may not change the files, for example to make them smaller.
+- **A key counts for texts too.** With *Public Key* the app takes only texts that you published with `--key`. Without one nobody checks who wrote a text, and https is what protects the way to the phone.
+- **One file for apps of different ages:** let the script ask, `if (player.coins)`, and [look before you upload](new-version.md#look-before-you-upload) whether it does everywhere. `publish.mjs` does not look into a script. One that only fits app 2.1 and later gets `--only from-2.1`, and older apps keep the version before.
+- **An app that has no `UseText` for a name** passes over its lines. So you can publish a script before all players have the app for it.
+- **Its size** has no limit in the app. 100 KB of JavaScript take 0.2 to 0.4 seconds of a cheap phone at each start, and from some 140 KB on they need more than the 20 million steps here. For so much take [a file that has started](#all-your-scripts-as-one-plugin).
+- **The engine starts in one frame,** 100 ms on a cheap phone, so let `Start` come behind your loading screen. [Over many frames](script-host.md#start-over-many-frames) is `next.StartFor` in your `Update`. An error there is for `Live.Failed`, and when the app ends there the kit does not see it.
+
 ## All your scripts as one plugin
 
-The kit takes a script engine that [has started already](../tools/started/README.md), with your scripts in it. They are a plugin then: with versions, some players first, a way back and the switch, which scripts as text do not have. The game does not read them at each start. [How to make the file, and what it saves](script-host.md#many-scripts-in-a-file-that-has-started).
+The kit takes a script engine that [has started already](../tools/started/README.md), with your scripts in it. They are a plugin then, and the game does not read them at each start. That is worth it from some 100 KB on; below that send [the text](#scripts-as-text). [How to make the file, and what it saves](script-host.md#many-scripts-in-a-file-that-has-started).
 
 ```csharp GameScripts.cs
 using System;
@@ -229,7 +325,7 @@ shop 5: 100 percent
 ```
 
 - **It needs a number of its own.** It is the file of version 4 with the number 6: a phone leaves a number alone that it has passed over.
-- **The words:** `app-2.1` is the version of your app, with `-` for a blank. `ios`, `android`, `web` and `other` are the system. Several words in quotes, `--only "app-2.1 ios"`, have to be true together.
+- **The words:** `app-2.1` is the version of your app, with `-` for a blank. `from-2.1` is that one and each later one. `ios`, `android`, `web` and `other` are the system. Several words in quotes, `--only "app-2.1 ios"`, have to be true together.
 - **Words of your own:** set **Words** in an `Awake`, such as `Live.Words = SystemInfo.systemMemorySize < 3000 ? "slow" : ""`. Then `--only slow` is a version for these phones. Nobody can add a word to an app that is out, so think of them before the release.
 - **More players for version 5** go by its number now: `publish.mjs LIVE shop 5 --percent 100`.
 - **The next version is for all again,** also for app 2.1. Try it there. `--back` takes the line for app 2.1 away.
@@ -253,6 +349,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The server is slow | nothing: nobody waits for it but at the first start. After 10 seconds the question ends | | |
 | The answer is something else: the page of a hotel's network, half a file, no end | nothing | a warning in the Console | look at the address |
 | The new `.wasm` is not there, or damaged | the version before | a report `Load, HTTP/1.1 404 Not Found` with the address, or `Malformed` | upload it. It does not count against the version |
+| Half of a script comes, or another file under its name | the version before, and never the half | a report `Load` with the number of bytes | upload it once more. It does not count against the version |
 | The disk is full | the plugin all the same, loaded at each start. What it wants to keep in a file is not kept, and it hears that | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
 | An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded. When the plugin asks first, the new one, without what this app lacks | nothing: it is no failure | [nothing, or let the plugin ask](#apps-of-different-ages) |
@@ -317,12 +414,12 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Give the functions that decide something [the line for a repair](repairs.md): prices, rewards, the button that pays. No download can add it later.
 - [ ] Play the game with the switch off, and with airplane mode on after a fresh install. It is whole without any plugin.
 - [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
-- [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
+- [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the plugins and scripts with a year.
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
 - [ ] Set *Million Steps*, *Million Steps For Long Work* and *Memory Megabytes* for the slowest phone that you support, on that phone. The plan can change each of them later.
 - [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
 - [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). The files of a plugin in the component are on the disk then by themselves. Your own C# makes `Services`? Then call `services.Flush()` in your `OnApplicationPause`.
-- [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. [As a file that has started](#all-your-scripts-as-one-plugin) they are a plugin of the kit. Events have their own.
+- [ ] You send scripts as text, or may do it one day? [`UseText`](#scripts-as-text) has to be in the app for each name, and no download brings it later. Without it a script has no switch, no first percent of players and no way back. Events have their own.
 - [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
@@ -344,7 +441,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
 - [ ] Twice a year: ask your server with the oldest phone that you support. It has the certificates and the encryption of its year, and the kit follows no redirect. So the old address has to answer such a phone by itself.
-- [ ] Never write over a `.wasm` that is on the server. `publish.mjs` refuses it.
+- [ ] Never write over a file that is on the server. `publish.mjs` refuses it.
 - [ ] A phone that nobody has updated for three years still asks its old address. Keep the domain.
 
 ## What you cannot change later
@@ -353,7 +450,7 @@ An app that is out keeps these until its player updates it:
 
 - **the address** of your server and the folder in it;
 - **the public key,** and with it who may publish;
-- **the names** of plugins, and of the functions that your game gives them, with the types and the order of their arguments;
+- **the names** of plugins and scripts, and of the functions that your game gives them, with the types and the order of their arguments;
 - **the fields of a struct and the cases of an enum** that a plugin knows: [what each change does](new-version.md#a-new-version-of-the-app);
 - **the ticks that are off;**
 - **what the game does without a plugin.**
