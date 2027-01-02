@@ -3,6 +3,7 @@ one
 127.0.0.1 false
 no answer: TimedOut
 300000 bytes, the same: true
+12582912 of 12582912 bytes came
 goes away: Ok(0)
 resets: Err(ConnectionReset)
 nobody listens: ConnectionRefused

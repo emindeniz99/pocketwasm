@@ -29,7 +29,13 @@ namespace PocketWasm
         // A socket, or a question for the addresses of a name.
         sealed class One
         {
-            public Socket Socket;
+            // Not as a field of its type: Unity keeps all of a class of .NET that a component has in a field, or in a field of that, and this one has 19 KB that nobody here uses.
+            public Socket Socket
+            {
+                get { return (Socket)socket; }
+                set { socket = value; }
+            }
+            object socket;
 
             // IsStream: a connection of TCP, and not UDP or what listens. IsDeaf: the program reads no more.
             public bool IsStream,
@@ -156,7 +162,10 @@ namespace PocketWasm
                     one.IsDeaf |= c.Int(1) != 1;
                     return 0;
                 case 6:
-                    Close(one);
+                    s?.Close();
+                    one.IsClosed = true;
+                    if (IsFree(one))
+                        open[number - 1] = null;
                     return 0;
                 case 8:
                     return Addresses(one, c);
@@ -196,7 +205,7 @@ namespace PocketWasm
         // One that is closed keeps its place until .NET has the answer: nobody can take a question back.
         static bool IsFree(One one)
         {
-            return one == null || one.IsClosed && one.Lookup.IsCompleted;
+            return one == null || one.IsClosed && (one.Lookup == null || one.Lookup.IsCompleted);
         }
 
         bool HasRoom()
@@ -251,14 +260,6 @@ namespace PocketWasm
             if (isTcp)
                 s.NoDelay = true;
             return s;
-        }
-
-        void Close(One one)
-        {
-            one.Socket?.Close();
-            one.IsClosed = true;
-            if (one.Lookup == null || one.Lookup.IsCompleted)
-                open[open.IndexOf(one)] = null;
         }
 
         /// <summary>Closes all sockets, for the next program or for none.</summary>
@@ -443,23 +444,27 @@ namespace PocketWasm
                 return NotNow;
             if (one.Found == null)
             {
-                var all = new List<byte>();
-                foreach (IPAddress a in Dns.EndGetHostAddresses(one.Lookup))
+                IPAddress[] all = Dns.EndGetHostAddresses(one.Lookup);
+                // Not as a List of bytes, which would bring 15 KB of .NET into the app.
+                var found = new byte[all.Length * 23];
+                int end = 0;
+                foreach (IPAddress a in all)
                 {
                     byte[] bytes = Bytes(a, 0);
-                    all.Add((byte)bytes.Length);
-                    foreach (byte b in bytes)
-                        all.Add(b);
+                    found[end] = (byte)bytes.Length;
+                    bytes.CopyTo(found, end + 1);
+                    end += bytes.Length + 1;
                     string its = new IPEndPoint(a, 0).ToString();
                     its = its.Substring(0, its.Length - 2);
                     for (int i = 0; Hosts != null && i < Hosts.Length; i++)
                     {
                         string port = Port(Hosts[i], one.Name);
-                        if (port != null && !known.Contains(its + port))
+                        if (port != null && !Knows(its + port))
                             known.Add(its + port);
                     }
                 }
-                one.Found = all.ToArray();
+                Array.Resize(ref found, end);
+                one.Found = found;
             }
             int room = c.Int(2),
                 count = 0;
@@ -468,6 +473,14 @@ namespace PocketWasm
                 count += one.Found[count] + 1;
             c.Memory.Write(c.Int(1), new ReadOnlySpan<byte>(one.Found, 0, count));
             return count;
+        }
+
+        bool Knows(string line)
+        {
+            foreach (string one in known)
+                if (one == line)
+                    return true;
+            return false;
         }
 
         // What stands behind the name in a line of Hosts: nothing, or its port with a colon. Null: the line is about another one.

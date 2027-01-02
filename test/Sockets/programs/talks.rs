@@ -27,6 +27,12 @@ fn main() -> std::io::Result<()> {
     let mut back = Vec::new();
     (&slow).read_to_end(&mut back)?;
     println!("{} bytes, the same: {}", back.len(), back == much);
+    // More than the system keeps, so that a write has to wait and goes on where it was.
+    let full = TcpStream::connect(tcp)?;
+    (&full).write_all(&vec![b'C'; 12 << 20])?;
+    full.shutdown(std::net::Shutdown::Write)?;
+    println!("{} of {} bytes came", std::io::read_to_string(&full)?, 12 << 20);
+    drop((slow, full));
 
     for (letter, what) in [("G", "goes away"), ("R", "resets")] {
         let mut s = TcpStream::connect(tcp)?;
@@ -35,7 +41,7 @@ fn main() -> std::io::Result<()> {
     }
     let nobody = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
     println!("nobody listens: {:?}", TcpStream::connect(nobody).unwrap_err().kind());
-    println!("no such name: {}", TcpStream::connect("nobody.invalid:80").is_err());
+    println!("no such name: {}", TcpStream::connect("nobody.invalid:80").unwrap_err().to_string().starts_with("failed to lookup"));
 
     let listens = TcpListener::bind("127.0.0.1:0")?;
     let guest = TcpStream::connect(listens.local_addr()?)?;
@@ -54,6 +60,15 @@ fn main() -> std::io::Result<()> {
     println!("gives up: {:?}", (&guest).read(&mut [0]).unwrap_err().kind());
     drop(guest);
     println!("and goes: {:?}", host.read(&mut [0])?);
+    drop((host, listens));
+    // Each leaves its place soon after, or the app has no room for the next one.
+    for _ in 0..12 {
+        let guest = TcpStream::connect(tcp)?;
+        guest.set_read_timeout(Some(Duration::from_millis(5)))?;
+        let _ = (&guest).read(&mut [0]);
+        drop(guest);
+        std::thread::sleep(Duration::from_millis(30));
+    }
 
     let packets = UdpSocket::bind("127.0.0.1:0")?;
     packets.send_to(b"a packet", udp)?;

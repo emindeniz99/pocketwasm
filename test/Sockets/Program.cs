@@ -76,15 +76,23 @@ static class Program
             one.Start();
         }
 
-        // R: a reset. G: goes away. S: reads nothing for a second, and gives back then. Any other letter: gives back at once.
+        // R: a reset. G: goes away. C: reads nothing for a second, and says at the end how many bytes came. S: reads nothing for a second, and gives back then. Any other letter: gives back at once.
         void Talk(Socket s)
         {
             var b = new byte[65536];
             try
             {
                 int count = s.Receive(b, 0, 1, SocketFlags.None);
-                if (count > 0 && b[0] == 'S')
+                bool counts = count > 0 && b[0] == 'C';
+                if (counts || count > 0 && b[0] == 'S')
                     Thread.Sleep(1000);
+                if (counts)
+                {
+                    long all = count;
+                    while ((count = s.Receive(b)) > 0)
+                        all += count;
+                    s.Send(Encoding.ASCII.GetBytes(all.ToString()));
+                }
                 if (count > 0 && b[0] == 'R')
                 {
                     s.LingerState = new LingerOption(true, 0);
@@ -558,7 +566,10 @@ static class Program
         {
             int q = Name("nobody" + i + ".invalid");
             if (q > 0)
+            {
                 Call("close", q);
+                Traps("a question that was given up", "no socket has this number", () => Call("ready", q, 1, 0));
+            }
             else if (q == -10024)
                 refused++;
         }
@@ -765,12 +776,16 @@ static class Program
             files.Add(File.ReadAllBytes(a[i]));
         var server = new Server();
         var said = new StringBuilder();
+        (Pending Call, double Until) sleeper = (null, 0);
         var services = new Services
         {
             Arguments = new[] { "program", "localhost:" + server.Tcp, "127.0.0.1:" + server.Udp },
             Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
+            Sleep = (call, time) =>
+                sleeper = (call.Later(), Stopwatch.GetTimestamp() + time / 1e9 * Stopwatch.Frequency),
         };
-        sockets = new Sockets();
+        // Few, so that one that stays open is soon one too many.
+        sockets = new Sockets { MaxSockets = 10 };
         var watch = Stopwatch.StartNew();
         double frame = 0;
         string end;
@@ -799,6 +814,11 @@ static class Program
             {
                 double from = watch.Elapsed.TotalMilliseconds;
                 sockets.Update();
+                if (sleeper.Call != null && sleeper.Until < Stopwatch.GetTimestamp())
+                {
+                    sleeper.Call.Done();
+                    sleeper.Call = null;
+                }
                 if (call.Run(200000))
                     break;
                 frame = Math.Max(frame, watch.Elapsed.TotalMilliseconds - from);
