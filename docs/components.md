@@ -185,17 +185,18 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Ask a server
 
-Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. The classes `WasiHttp` and, for Unity, `UnityHttp` are in the package, in *Tiny* too. A module that [the converter made](publish-component.md) needs no C#: write the names into *Servers* of the component *WebAssembly*, and call the module with `Begin`.
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game sends the requests itself, and can say which servers. The classes `WasiHttp` and, for Unity, `UnityHttp` are in the package, in *Tiny* too. A module that [the converter made](publish-component.md) needs no C#: call the module with `Begin`. *Servers* of the component *WebAssembly* is the list, `*` at first.
 
 ```csharp
-UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
+UnityHttp net = UnityHttp.Make(gameObject, new HttpRules());    // any server. Or Hosts = new[] { "api.example.com" }
 ComponentInstance program = net.Http.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2http) });
 ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in each Update, until it says true
 ```
 
-- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
+- **`Hosts` says which servers, and at first it is `"*"`: any, over https and with any port.** You trust who wrote the program, for it is mostly you. `"http://*"` allows any without TLS: a request that anybody on the way can read should not go out because somebody forgot an `s`, and iOS, Android and Unity stop those at first too.
+- **Plugins of strangers? Write a list,** of whole names: `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows that server without TLS. But for the two lines above no line stands for several servers, and with an empty list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
 - **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
-- **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. Your own `send` must not follow redirects.
+- **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. So with `"*"` nobody is sent on to `http://`. Your own `send` must not follow redirects.
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
 - **Bodies are whole.** A request goes out when its body is finished, and the answer is there as a whole. A stream that goes on for minutes does not work, and trailers are dropped.

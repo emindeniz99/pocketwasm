@@ -72,7 +72,8 @@ namespace PocketWasm.Samples
             scripts.Printed += line => Debug.Log(line, this);
             scripts.Failed += Failed;
             engine = WasmBehaviour.Create(gameObject, Engine);
-            engine.MillionSteps = MillionSteps;
+            // Also while it is read: it may come from your server, and an endless loop holds the game there too.
+            engine.MillionSteps = engine.MillionStepsForLongWork = MillionSteps;
             scripts.AddTo(engine.Imports);
             engine.Started += x =>
             {

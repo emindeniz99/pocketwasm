@@ -189,7 +189,7 @@ public class BoardScripts : MonoBehaviour
 
 ## What a bad script or player can do
 
-- **An endless loop** stops at the store's `Fuel`, in Unity at *Million Steps*, and is a `ScriptError`. The engine goes back to `Checkpoint()`, here to an empty board: keep what must not be lost in C#.
+- **An endless loop** stops at the store's `Fuel`, in Unity at *Million Steps*, 20 at first, and is a `ScriptError`. The engine goes back to `Checkpoint()`, here to an empty board: keep what must not be lost in C#.
 - **10,000 messages** of a script: five in a frame go out, and for the others `send` gives `false`.
 - **10,000 messages of another player:** 100 wait, the others are lost, and five in a frame reach the script. Each of these calls has all of the `Fuel`. One player can fill the 100 places, so let your server slow down who sends too much.
 - **A lost message** leaves two boards that differ. Let your library send these messages in order and without loss, and give the whole board to who comes back.

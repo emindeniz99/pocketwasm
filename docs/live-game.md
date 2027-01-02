@@ -72,8 +72,10 @@ node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # ver
 node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
 node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it may use 8 MB, whatever your app says
 node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
+node samples/live-game/publish.mjs LIVE shop --million-steps-for-long-work 50  # and 50 for its start and for Begin
 node samples/live-game/publish.mjs LIVE shop --download-megabytes 100      # its file may have 100 MB
 node samples/live-game/publish.mjs LIVE shop --timeout-seconds 900         # and take 15 minutes on a slow network
+node samples/live-game/publish.mjs LIVE shop --servers "a.example b.example"  # whom it may ask: these two alone
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
@@ -87,9 +89,10 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
-- **A later plugin may need more than your app allows,** and one that holds phones up less. These four limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
+- **A later plugin may need more than your app allows,** and one that holds phones up less. These five limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Million Steps For Long Work*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again, and `no-limit` in place of a number of steps means as many as it takes. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
+- **The servers that a plugin may ask** stand in the plan too, with `--servers`, in place of *Servers* of your `Prepare`. `"*"` is any over https, which an app that says nothing has already, `none` is nobody, and 0 takes the list out again. So an app that was released with a list does not need an update for a new server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
-- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, say which servers they may ask, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
 ## All your scripts as one plugin
 
@@ -212,7 +215,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | What | The player | The team | What to do |
 |---|---|---|---|
 | The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
-| It never ends | at its start waits as long as *Million Steps* takes, then the same. In a frame the game plays on meanwhile, and the end comes later: lower *Million Steps* brings it sooner | `Limit, out of fuel` | the same |
+| It never ends | at its start waits as long as *Million Steps For Long Work* takes, 4 to 7 seconds on a cheap phone with the usual 500, then the same. *Start Milliseconds Per Frame* lets the game play on meanwhile, and a lower number brings the end sooner. In a frame the game plays on too, and the end comes after *Million Steps* | `Limit, out of fuel` | the same |
 | It takes all memory | the same | `Trap` | the same, or `--megabytes` with the next number |
 | It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
 | It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |
@@ -289,7 +292,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
 - [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
-- [ ] Set *Million Steps* and *Memory Megabytes* for the slowest phone that you support, on that phone.
+- [ ] Set *Million Steps*, *Million Steps For Long Work* and *Memory Megabytes* for the slowest phone that you support, on that phone.
 - [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
 - [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). Your game gives plugins a folder? Then call `services.Flush()` in your `OnApplicationPause` too, and let the plugin close its files in `app_event`: Unity does not say which of the two comes first.
 - [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. [As a file that has started](#all-your-scripts-as-one-plugin) they are a plugin of the kit. Events have their own.

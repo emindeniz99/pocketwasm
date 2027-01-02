@@ -170,6 +170,7 @@ static class Program
             Action test in new Action[]
             {
                 Runs,
+                Steps,
                 Wrong,
                 Limited,
                 FromFile,
@@ -433,15 +434,15 @@ static class Program
             "Error: WebAssembly: test: could not call loop: it has the signature i:i. A start function takes nothing"
         );
         // Few steps: over many frames each one gives the processor away, and beside other tests that is slow.
-        Make("test", "", "forever").MillionSteps = 5;
+        Make("test", "", "forever").MillionStepsForLongWork = 5;
         Frames(1);
         Is(
             "a start function without an end",
             Lines().Split('\n')[0],
             spread > 0
-                ? "Error: WebAssembly: test: could not call forever: Limit: out of fuel: one call took more than Million Steps. An endless loop?"
+                ? "Error: WebAssembly: test: could not call forever: Limit: out of fuel: one call took more than Million Steps For Long Work of the component. Look for an endless loop, and raise the number if there is none."
                 : "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
-                    + Field(" Limits.Fuel is Million Steps of the component")
+                    + Field(" At the start and for Begin that is Million Steps For Long Work")
         );
         WasmBehaviour.Create(new GameObject(), Asset("test"));
         Frames(1);
@@ -527,6 +528,94 @@ static class Program
         }
     }
 
+    // Much for what may take long, and little for a call that the game waits for.
+    static void Steps()
+    {
+        // Some 75 million steps, and 15.
+        const int much = 100000000,
+            little = 20000000;
+        WasmBehaviour b = Make("test");
+        Func<Func<long>, string> ends = call =>
+        {
+            try
+            {
+                return call() != 0 ? "done" : "0";
+            }
+            catch (WasmTrap e)
+            {
+                return e.Kind + "";
+            }
+        };
+        string atStart = "",
+            late = "";
+        b.Started += x => atStart = ends(() => x.Call("loop", much)) + " " + ends(() => x.Instance.Call("loop", much));
+        Frames(1);
+        Is("the usual numbers", b.MillionSteps + " " + b.MillionStepsForLongWork, "20 500");
+        Is("what the game does in Started may take long", atStart, "done done");
+        Is("a call later may not", ends(() => b.Call("loop", much)), "Limit");
+        Is("also one of the game itself", ends(() => b.Instance.Call("loop", much)), "Limit");
+        Is("an honest one may", ends(() => b.Call("loop", little)), "done");
+        b.Started += x => late = ends(() => x.Instance.Call("loop", much));
+        Is("who listens later has as much", late + " " + ends(() => b.Instance.Call("loop", much)), "done Limit");
+#if !WASM_NO_PAUSE
+        // Another script begins it, and a third one calls the module in the same frame.
+        string begun = "",
+            beside = "";
+        b.MillisecondsPerFrame = 2000;
+        b.Begin(
+            "loop",
+            (call, error) =>
+            {
+                begun = error == null && call.Steps > 20000000 ? "done" : call.Steps + "";
+                beside = ends(() => b.Instance.Call("loop", much));
+            },
+            much
+        );
+        for (int i = 0; i < 100 && begun == ""; i++)
+            Frames(1);
+        Is("a call over many frames may take long, and none beside it", begun + " " + beside, "done Limit");
+        b.Begin("forever", null);
+        b.MillisecondsPerFrame = 0.0001f;
+        Frames(1);
+        Is("nor while it stands in the middle", b.Instance.Store.MaxSteps, 20000000L);
+        b.Load();
+        Frames(1);
+        Lines();
+#endif
+        // Another number counts from the next frame on, for the calls of the game itself too.
+        b.MillionSteps = 100;
+        Frames(1);
+        Is("a higher number", ends(() => b.Instance.Call("loop", much)), "done");
+        b.MillionSteps = WasmBehaviour.NoLimit;
+        Frames(1);
+        Is(
+            "no limit",
+            ends(() => b.Call("loop", much)) + " " + (b.Instance.Store.MaxSteps > 1000000000000000000),
+            "done True"
+        );
+        b = Make("test", "", "start");
+        b.MillionSteps = b.MillionStepsForLongWork = WasmBehaviour.NoLimit;
+        b.StartMillisecondsPerFrame = 1;
+        // Another thread may read it, and has to wait for a processor.
+        for (int i = 0; i < 5000 && b.Instance == null; i++)
+        {
+            System.Threading.Thread.Sleep(1);
+            Frames(1);
+        }
+        Is("no limit for a start", (b.Instance != null) + " " + Lines(), "True ");
+        // A Started that throws leaves the number of every other call.
+        b = Make("test");
+        b.Started += x => throw new NotSupportedException("of the game");
+        try
+        {
+            Frames(1);
+        }
+        catch (NotSupportedException) { }
+        Frames(1);
+        Lines();
+        Is("after an error in Started", ends(() => b.Instance.Call("loop", much)), "Limit");
+    }
+
     static void Limited()
     {
         WasmBehaviour b = Make("test");
@@ -602,6 +691,7 @@ static class Program
         // The time, and not the steps: a slow phone draws its frames too.
         b = Make("test", "forever");
         b.MillisecondsPerFrame = 20;
+        b.MillionSteps = 500;
         Frames(1);
         watch.Restart();
         Frames(3);
@@ -1365,6 +1455,7 @@ static class Program
         const string no = "Error: WebAssembly: hears: could not call app_event, which is not called any more: ";
         b = make("hears");
         b.FrameFunction = "frame";
+        b.MillionSteps = 500;
         Frames(2);
         b.Call("mode", 2, 1);
         Scene.Return(true);
@@ -1540,16 +1631,51 @@ static class Program
                 + string.Join(" ", UnityWebRequest.Cookies),
             "200 asks: 12 gold | x-a: b | 0 | api.example.com api.example.com"
         );
+        // A component that nobody touched asks any server, and one from a scene of before keeps its empty list.
+        WasmBehaviour fresh = Make("asks");
+        string answered = "";
+        WasmBehaviour other = Make("test");
+        Frames(1);
+        Is(
+            "the network is there before the first request of a module that can ask, and beside no other",
+            Scene.All.Count(c => c is UnityHttp && c.gameObject == fresh.gameObject)
+                + " "
+                + Scene.All.Count(c => c is UnityHttp && c.gameObject == other.gameObject),
+            "1 0"
+        );
+        fresh.Begin("gold", (call, error) => answered = call.Result + "");
+        Frames(9);
+        Is(
+            "a component that nobody touched",
+            string.Join(",", fresh.Servers) + " " + answered + " " + Lines(),
+            "* 200 asks: 12 gold"
+        );
         UnityWebRequest.Asked = 0;
+        string where = "";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        where = ". Servers of the component does not have it: write its name there, or * for any";
+#endif
         string no =
-            "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
+            "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com"
+            + where
+            + " 0";
         Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
         Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        Is("any without TLS", gold(new[] { "http://*" }) + " " + UnityWebRequest.Asked, no);
+        WasmBehaviour plain = Make("asks");
+        Frames(1);
+        plain.Http.Refused("the server http://a.example");
+        Is(
+            "one without TLS says what would let it out",
+            Lines(),
+            "Warning: WebAssembly: asks: the module may not send this: the server http://a.example"
+                + where.Replace("or * for any", "or http://* for any without TLS")
+        );
         // A new line in the Inspector is empty.
         string line = "";
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         line =
-            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443";
+            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443, or * for any";
 #endif
         Is(
             "an empty line",
@@ -2384,20 +2510,20 @@ static class Program
             "0 unreachable; 2 ; Error: WebAssembly: calls: could not call fail: Trap: unreachable"
         );
         said = "";
-        one.MillionSteps = 1;
+        one.MillionStepsForLongWork = 1;
         one.MillisecondsPerFrame = 0.2f;
         one.Begin("solve", say, large);
-        Is("Million Steps are for all of its frames", done() > 0, "True");
+        Is("the steps are for all of its frames", done() > 0, "True");
         Is(
             "and an error",
-            said.Contains("one call took more than Million Steps") && Lines().Contains("call solve"),
+            said.Contains("one call took more than Million Steps For Long Work of") && Lines().Contains("call solve"),
             "True"
         );
         Is("the others go on", end(() => one.Call("count")), "");
 
         // One that waits for the game lets the others in.
         said = "";
-        one.MillionSteps = 500;
+        one.MillionStepsForLongWork = 500;
         one.MillisecondsPerFrame = 1000;
         one.Begin("ask", say);
         Frames(1);
@@ -2551,12 +2677,12 @@ static class Program
 
         // All frames of a start have the steps of one call together.
         one = slow("start", 0.2f);
-        one.MillionSteps = 1;
+        one.MillionStepsForLongWork = 1;
         goes(one);
         Is(
             "more than Million Steps",
             one.Error.Split('.')[0],
-            "WebAssembly: slow: could not start it: Limit: out of fuel: one call took more than Million Steps"
+            "WebAssembly: slow: could not start it: Limit: out of fuel: one call took more than Million Steps For Long Work of the component"
         );
         one = slow("breaks", 0.2f);
         goes(one);
@@ -4224,7 +4350,7 @@ static class Program
             if (before == 0 || watch.ElapsedTicks < before)
                 before = watch.ElapsedTicks;
         }
-        long used = 500000000 - b.Instance.Store.Fuel;
+        long used = b.Instance.Store.MaxSteps - b.Instance.Store.Fuel;
         Console.WriteLine(
             "a million steps: " + (before * 1000.0 / Stopwatch.Frequency / (used / 1e6)).ToString("0.0") + " ms"
         );

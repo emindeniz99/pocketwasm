@@ -11,6 +11,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 - [A stranger tries the website for an evening](2027-01-01-a-stranger-tries-the-website.md)
 - [Scripts of a whole game, on a phone](2027-01-01-a-whole-game-on-a-phone.md)
+- [How many steps a call needs](2027-01-01-how-many-steps-a-call-needs.md)
 - [A script that calls itself through C#, on a phone](2027-01-01-nested-calls-on-a-phone.md)
 - [PocketWasm in Java](2027-01-01-pocketwasm-in-java.md)
 - [QuickJS-ng 0.19 on a phone](2027-01-01-quickjs-0.19-on-a-phone.md)

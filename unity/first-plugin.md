@@ -151,7 +151,7 @@ It works on your computer and not on a phone? Make a *Development Build*. The Co
 | `it has the signature ii:i. A start function takes nothing` | A function with numbers is for `Call` in C# |
 | `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
 | `the module gives a C# function fewer arguments than it needs` | `c.Text(1)` or `c.Int(2)` reads behind the last number. `c.Text(0)` takes the numbers 0 and 1 |
-| `out of fuel` | A loop without an end, or *Million Steps* is too low |
+| `out of fuel` | A loop without an end. If you find none, raise *Million Steps*, or *Million Steps For Long Work* for the start and for `Begin` |
 | `unreachable` | The module ended itself, as Rust does after a panic |
 | `out of bounds memory access` | A wrong pointer in the plugin, or a stack that is too small |
 | `Assembly with name 'PocketWasm' already exists`, or hundreds of warnings `CS0436` | Two copies of the engine: the package, and its C# files in `Assets`. Delete those in `Assets` |

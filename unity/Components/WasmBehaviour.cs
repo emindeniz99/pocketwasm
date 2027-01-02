@@ -67,9 +67,9 @@ namespace PocketWasm
 
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         [Tooltip(
-            "The servers that the module may ask by itself, over wasi:http, each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
+            "The servers that the module may ask by itself, over wasi:http. *: any, over https. http://*: any without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
-        public string[] Servers = new string[0];
+        public string[] Servers = { "*" };
 #endif
 
         [Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")]
@@ -81,9 +81,17 @@ namespace PocketWasm
         public string FrameFunction = "";
 
         [Tooltip(
-            "Millions of steps for the start and for each call, also for one of the frame function that goes on over many frames. A step is about one instruction"
+            "Millions of steps for each call, and for one of the function for each frame, also when that goes on over many frames. The game waits for a call, and an endless loop holds it until these steps are over: 20 are some 0.3 seconds on a cheap phone. A step is about one instruction. -1: no limit, and then an endless loop hangs the game for ever"
         )]
-        public float MillionSteps = 500;
+        public float MillionSteps = 20;
+
+        [Tooltip(
+            "Millions of steps for what may take long: the start, what the game does in Started, such as to read scripts, and each call with Begin, which goes on over many frames and holds nobody up. -1: no limit"
+        )]
+        public float MillionStepsForLongWork = 500;
+
+        /// <summary>For <see cref="MillionSteps"/> and <see cref="MillionStepsForLongWork"/>: as many as it takes. An endless loop then hangs the game, and the editor too.</summary>
+        public const float NoLimit = -1;
 
         [Tooltip(
             "The time that the function of each frame may take in a frame, and all calls with Begin of this component together. What needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it"
@@ -128,7 +136,7 @@ namespace PocketWasm
         /// <summary>How much the module may ask of <see cref="Servers"/>: requests in a minute, bytes and seconds. Its Hosts are taken from there.</summary>
         public readonly HttpRules HttpRules = new HttpRules();
 
-        /// <summary>The requests of the module. To add a key that it must not see, set <c>Before</c> of the component UnityHttp, which is beside this one when the module starts and has Servers.</summary>
+        /// <summary>The requests of the module. To add a key that it must not see, set <c>Before</c> of the component UnityHttp, which is beside this one when a module has started that can ask.</summary>
         public readonly WasiHttp Http;
         UnityHttp net;
 #endif
@@ -142,11 +150,20 @@ namespace PocketWasm
             services = new Services { Write = Print };
             services.AddTo(imports);
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
-            Http = new WasiHttp(HttpRules, (q, answer) => net.Send(q, answer));
+            Http = new WasiHttp(HttpRules, (q, answer) => Net().Send(q, answer));
             Http.AddTo(imports);
 #endif
 #endif
         }
+
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+        UnityHttp Net()
+        {
+            if (net == null)
+                net = gameObject.AddComponent<UnityHttp>();
+            return net;
+        }
+#endif
 
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.FromState</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
@@ -170,11 +187,30 @@ namespace PocketWasm
             {
                 started += value;
                 if (Instance != null)
-                    value?.Invoke(this);
+                    TellStarted(value);
             }
             remove { started -= value; }
         }
         Action<WasmBehaviour> started;
+
+        // While the game hears of it in Started: there scripts are read, which can take more steps than any later call.
+        bool isTelling;
+
+        void TellStarted(Action<WasmBehaviour> who)
+        {
+            isTelling = true;
+            limits.Fuel = Most;
+            who?.Invoke(this);
+            // After an error of the game Update does this.
+            isTelling = false;
+            limits.Fuel = Most;
+        }
+
+        // What a call may take now. A game that calls the instance itself has it too.
+        long Most
+        {
+            get { return Steps(starting != null || isTelling ? MillionStepsForLongWork : MillionSteps); }
+        }
 
         /// <summary>The module that runs, or null: not loaded yet, or an error. Its limits are those of this component.</summary>
         public Instance Instance
@@ -218,7 +254,7 @@ namespace PocketWasm
             Loaded();
             // Up to Million Steps, all in this frame.
             FinishFrame(double.MaxValue);
-            limits.Fuel = Steps(MillionSteps);
+            limits.Fuel = Most;
             return Instance.Call(function, arguments);
         }
 
@@ -281,7 +317,7 @@ namespace PocketWasm
                     else
                     {
                         double left = TimePerFrame - watch.Elapsed.TotalMilliseconds;
-                        if (isHeld && call.Steps == 0 || left < 0 || !GoOn(call, left))
+                        if (isHeld && call.Steps == 0 || left < 0 || !GoOn(call, left, true))
                             continue;
                     }
                 }
@@ -291,6 +327,7 @@ namespace PocketWasm
                     Fail("call " + one.Function, e);
                 }
                 catch (InvalidOperationException) { }
+                limits.Fuel = Most;
                 // The module may have asked the game to load it anew, or to let it go. Then this one has heard of its end already.
                 if (!begun.Remove(one))
                     return;
@@ -305,15 +342,21 @@ namespace PocketWasm
                     Debug.LogException(e, this);
                 }
             }
+            limits.Fuel = Most;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         float held;
 #endif
 
-        static WasmTrap TooLong()
+        static WasmTrap TooLong(bool isLong)
         {
-            return new WasmTrap(TrapKind.Limit, "out of fuel: one call took more than Million Steps. An endless loop?");
+            return new WasmTrap(
+                TrapKind.Limit,
+                isLong
+                    ? "out of fuel: one call took more than Million Steps For Long Work of the component. Look for an endless loop, and raise the number if there is none."
+                    : "out of fuel: one call took more than Million Steps of the component. Look for an endless loop, and raise the number if there is none."
+            );
         }
 
         double TimePerFrame
@@ -322,10 +365,10 @@ namespace PocketWasm
         }
 
         // Whether the call is done, or gone with its module: that may have asked the game to load it anew.
-        bool GoOn(Execution call, double milliseconds)
+        bool GoOn(Execution call, double milliseconds, bool isLong)
         {
             Store store = Instance.Store;
-            long most = limits.Fuel = Steps(MillionSteps),
+            long most = limits.Fuel = Steps(isLong ? MillionStepsForLongWork : MillionSteps),
                 begin = System.Diagnostics.Stopwatch.GetTimestamp();
             do
             {
@@ -335,7 +378,7 @@ namespace PocketWasm
                 if (call.Steps >= most)
                 {
                     call.Stop();
-                    throw TooLong();
+                    throw TooLong(isLong);
                 }
             } while (
                 !call.IsWaiting
@@ -356,7 +399,7 @@ namespace PocketWasm
 
         static long Steps(float millions)
         {
-            return (long)(millions * 1e6);
+            return millions < 0 || millions > 9e12f ? long.MaxValue : (long)(millions * 1e6);
         }
 
         void Start()
@@ -952,7 +995,7 @@ namespace PocketWasm
                 return;
             }
             starting = null;
-            started?.Invoke(this);
+            TellStarted(started);
         }
 
         void Refuse(Module module, string doing, Exception e)
@@ -1093,13 +1136,13 @@ namespace PocketWasm
             if (StartMillisecondsPerFrame > 0)
             {
                 one.Call = one.Call ?? f.Begin();
-                limits.Fuel = Steps(MillionSteps);
+                limits.Fuel = Most;
                 if (!one.Call.RunFor(Left(watch)))
                 {
-                    if (one.Call.Steps < Steps(MillionSteps))
+                    if (one.Call.Steps < Most)
                         return false;
                     one.Call.Stop();
-                    throw TooLong();
+                    throw TooLong(true);
                 }
                 one.Call = null;
                 return true;
@@ -1113,7 +1156,7 @@ namespace PocketWasm
         void Prepare(Starting next)
         {
             Module module = next.Module;
-            limits.Fuel = Steps(MillionSteps);
+            limits.Fuel = Most;
             limits.Bytes = (long)MemoryMegabytes << 20;
             Store store = NewStore();
 #if !WASM_NO_WASI
@@ -1132,7 +1175,7 @@ namespace PocketWasm
                     Warn(
                         "a line of Servers is no server and allows nothing: \""
                             + one
-                            + "\". Write api.example.com, or api.example.com:8443"
+                            + "\". Write api.example.com, or api.example.com:8443, or * for any"
                     );
                     break;
                 }
@@ -1140,10 +1183,12 @@ namespace PocketWasm
             Http.Refused = why =>
             {
                 if (HasLine(why.Length))
-                    Warn("the module may not send this: " + why);
+                    Warn("the module may not send this: " + Listed(why));
             };
-            if (Servers.Length > 0 && net == null)
-                net = gameObject.AddComponent<UnityHttp>();
+            // Before Started, where a game gives it a key. A module that comes another way, with Make, gets it at its first request.
+            foreach (string one in next.Module.ImportNames)
+                if (one == "http")
+                    Net();
 #endif
 #endif
 #if !WASM_NO_STACKS
@@ -1190,6 +1235,9 @@ namespace PocketWasm
                 download.Abort();
             }
 #endif
+            // Somebody may have written another number.
+            isTelling = false;
+            limits.Fuel = Most;
             if (away != null || starting != null)
                 GoOnLoad();
             if (untold != 0)
@@ -1240,7 +1288,6 @@ namespace PocketWasm
                 // The rest of a long call goes on in the next frame.
                 GoOnFrame(TimePerFrame);
 #else
-                limits.Fuel = Steps(MillionSteps);
                 passed = Time.deltaTime;
                 SetSeconds();
                 frame.Call(frameArguments);
@@ -1265,7 +1312,7 @@ namespace PocketWasm
             Execution one = running;
             // A function of the game that it calls may use Call.
             running = null;
-            if (!GoOn(one, milliseconds))
+            if (!GoOn(one, milliseconds, false))
                 running = one;
         }
 #endif
@@ -1424,6 +1471,20 @@ namespace PocketWasm
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+        // Where the list stands that a server is not on.
+        static string Listed(string why)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (why.StartsWith("the server ", StringComparison.Ordinal))
+                why +=
+                    ". Servers of the component does not have it: write its name there, or "
+                    + (why.Contains(" http://") ? "http://* for any without TLS" : "* for any");
+#endif
+            return why;
+        }
+#endif
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component.</summary>
         internal static string Hint(string message)
@@ -1455,7 +1516,7 @@ namespace PocketWasm
                 return ". Project Settings > WebAssembly has the tick \"Component Model\", or make a module of it when you publish it: docs/publish-component.md";
 #endif
             if (message.Contains("Limits.Fuel"))
-                return " Limits.Fuel is Million Steps of the component";
+                return " At the start and for Begin that is Million Steps For Long Work";
             if (message.Contains("Limits.Bytes"))
                 return ". Limits.Bytes is Memory Megabytes of the component";
             return "";

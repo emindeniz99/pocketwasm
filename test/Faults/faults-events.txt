@@ -117,8 +117,13 @@ samples/live-game/LivePlugins.cs
 
 limits: the steps of the plan do not count
 samples/live-game/LivePlugins.cs
-< one.Line.millionSteps > 0
+< one.Line.millionSteps != 0
 > one.Line.millionSteps > 99
+
+limits: no limit of steps in the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.millionStepsForLongWork != 0
+> one.Line.millionStepsForLongWork > 0
 
 limits: the plan does not say how large a file may be
 samples/live-game/LivePlugins.cs
@@ -129,6 +134,16 @@ limits: the plan does not say how long a download may take
 samples/live-game/LivePlugins.cs
 < plugin.TimeoutSeconds = one.Line.timeoutSeconds;
 > ;
+
+servers: the list of the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.servers.Length > 0
+> one.Line.servers.Length > 99
+
+servers: nobody in the plan is a line that is no server
+samples/live-game/LivePlugins.cs
+< Array.FindAll(one.Line.servers, x => x != "")
+> one.Line.servers
 
 limits: the plan can only give more
 samples/live-game/LivePlugins.cs

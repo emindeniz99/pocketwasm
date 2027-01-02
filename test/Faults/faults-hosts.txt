@@ -105,6 +105,21 @@ PocketWasm/WasiHttp.cs
 < if (s.StartsWith("http://", StringComparison.Ordinal)) how = "http://";
 > if (s.StartsWith("http://", StringComparison.Ordinal)) s = s.Substring(7);
 
+http: a program asks no server when the game says nothing
+PocketWasm/WasiHttp.cs
+< public string[] Hosts = { "*" };
+> public string[] Hosts = new string[0];
+
+http: any server is also any without TLS
+PocketWasm/WasiHttp.cs
+< isSafe && Hosts[i] == "*"
+> Hosts[i] == "*"
+
+http: a line for a part of a name allows any
+PocketWasm/WasiHttp.cs
+< isSafe && Hosts[i] == "*"
+> isSafe && Hosts[i] != null && Hosts[i].StartsWith("*")
+
 http: a header of the connection goes through
 PocketWasm/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
@@ -307,8 +322,18 @@ unity/Components/WasmBehaviour.cs
 
 unity: refused requests write without an end
 unity/Components/WasmBehaviour.cs
-< if (HasLine(why.Length)) Warn("the module may not send this: " + why);
-> Warn("the module may not send this: " + why);
+< if (HasLine(why.Length)) Warn("the module may not send this: " + Listed(why));
+> Warn("the module may not send this: " + Listed(why));
+
+unity: a component that nobody touched asks no server
+unity/Components/WasmBehaviour.cs
+< public string[] Servers = { "*" };
+> public string[] Servers = new string[0];
+
+unity: a game cannot give a key before the first request
+unity/Components/WasmBehaviour.cs
+< if (one == "http")
+> if (one == "no")
 
 unity: UnityHttp writes refused requests without an end
 unity/Components/UnityHttp.cs
@@ -362,7 +387,7 @@ unity/Components/WasmBehaviour.cs
 
 unity: each frame of a start has all steps
 unity/Components/WasmBehaviour.cs
-< if (one.Call.Steps < Steps(MillionSteps)) return false; one.Call.Stop();
+< if (one.Call.Steps < Most) return false; one.Call.Stop();
 > if (one.Call.Steps >= 0) return false; one.Call.Stop();
 
 unity: _initialize is called once more in each frame
@@ -439,3 +464,38 @@ unity: a download without a limit is given up
 unity/Components/WasmBehaviour.cs
 < && TimeoutSeconds > 0
 > 
+
+unity: a later call may take as long as the start
+unity/Components/WasmBehaviour.cs
+< return Steps(starting != null || isTelling ? MillionStepsForLongWork : MillionSteps);
+> return Steps(starting != null || isTelling || MillionSteps > 0 ? MillionStepsForLongWork : MillionSteps);
+
+unity: what a game does in Started may take no longer than a call
+unity/Components/WasmBehaviour.cs
+< return Steps(starting != null || isTelling ? MillionStepsForLongWork : MillionSteps);
+> return Steps(starting != null && !isTelling ? MillionStepsForLongWork : MillionSteps);
+
+unity: after Started every call may take as long
+unity/Components/WasmBehaviour.cs
+< who?.Invoke(this); isTelling = false; limits.Fuel = Most;
+> who?.Invoke(this); isTelling = false;
+
+unity: a call with Begin leaves its steps to others
+unity/Components/WasmBehaviour.cs
+< catch (InvalidOperationException) { } limits.Fuel = Most;
+> catch (InvalidOperationException) { }
+
+unity: a call with Begin has the steps of a short one
+unity/Components/WasmBehaviour.cs
+< GoOn(call, left, true)
+> GoOn(call, left, false)
+
+unity: no limit is an error at once
+unity/Components/WasmBehaviour.cs
+< millions < 0 || millions > 9e12f
+> millions > 9e12f
+
+unity: another number of steps counts only for the next module
+unity/Components/WasmBehaviour.cs
+< isTelling = false; limits.Fuel = Most; if (away != null || starting != null)
+> isTelling = false; if (away != null || starting != null)

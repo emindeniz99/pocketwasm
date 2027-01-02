@@ -127,8 +127,13 @@ namespace PocketWasm
         }
 
         // The official tests compare the beginning of a message. What to do next stands behind it.
-        public const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?",
-            NoMagic = "magic header not detected: no .wasm file. A web page, zipped, text?";
+#if UNITY_5_3_OR_NEWER
+        public const string NoFuel =
+            "out of fuel: more steps than Limits.Fuel, or than one of the two fields Million Steps of the component. Look for an endless loop, and raise the number if there is none.";
+#else
+        public const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?";
+#endif
+        public const string NoMagic = "magic header not detected: no .wasm file. A web page, zipped, text?";
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Limit(string message)

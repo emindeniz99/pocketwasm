@@ -28,6 +28,6 @@ You write a plugin, a script or C# for a game that uses this engine. You change 
 - **A new `Module` for each call.** Reading and checking is the slow part: keep the module, and most often the instance too.
 - **Guessing a name of the C#.** The comments in `src` are the reference: `git grep -n "public" src/PocketWasm/Instance.cs`.
 - **Speed measured with .NET on a PC,** and told as that of a phone. Say what you measured. Steps are the same everywhere, time is not.
-- **Raising *Million Steps* until an error goes away.** Look for the endless loop first: the error names the function.
+- **Raising *Million Steps* until an error goes away.** Look for the endless loop first: the error names the function. An honest call that reads much belongs into `Started`, or into `Begin`, which have *Million Steps For Long Work*.
 - **Editing `Packages/com.emindeniz99.pocketwasm` in a game.** The next version of the package writes over it.
 - **Publishing.** A person decides what players get: no upload, no release, no change of a live plan without their word.

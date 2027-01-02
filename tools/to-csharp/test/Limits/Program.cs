@@ -6,6 +6,14 @@ using PocketWasm;
 
 static class Program
 {
+    // In Unity it names the fields of the component too.
+#if UNITY_5_3_OR_NEWER
+    const string NoFuel =
+        "out of fuel: more steps than Limits.Fuel, or than one of the two fields Million Steps of the component. Look for an endless loop, and raise the number if there is none.";
+#else
+    const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?";
+#endif
+
     static int wrong,
         right;
     static string way;
@@ -98,7 +106,7 @@ static class Program
     static void All()
     {
         const string stack = "Limit: call stack exhausted",
-            fuel = "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?";
+            fuel = "Limit: " + NoFuel;
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
         i.WarmUp();

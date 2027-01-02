@@ -13,13 +13,20 @@
 
 | Field | At first | What it limits |
 |---|---:|---|
-| Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
+| Million Steps | 20 | each `Call`, and all that your C# calls in the module itself. Also one call of the frame function, in all its frames together |
+| Million Steps For Long Work | 500 | the start, what your C# does in `Started`, such as to read scripts, and each call with `Begin`, in all its frames together |
 | Milliseconds Per Frame | 2 | what the frame function may take of a frame, and all calls with `Begin` together as much again. A call that needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it |
-| Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
+| Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps For Long Work* counts for all frames together |
 | Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 
-**Set them much lower for a small plugin**, as [your first plugin](first-plugin.md) does: at first an endless loop holds the game up for a second. A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
+**An endless loop holds the game until its steps are over,** if it is in a `Call`: 20 million are 0.15 to 0.3 seconds on a cheap phone. At the start 500 million are 4 to 7 seconds there. [What calls need, and how it was counted](../docs/research/2027-01-01-how-many-steps-a-call-needs.md). For a small plugin set both much lower, as [your first plugin](first-plugin.md) does with the first.
+
+**No limit:** -1, in C# `WasmBehaviour.NoLimit`. Then nothing ends a loop that has no end: the game stands still until somebody closes it, and so does the editor. 0 is an error at once.
+
+**The error says "out of fuel".** Look for the endless loop first; the lines below it name the functions. If there is none, raise the field. A scene that was saved when *Million Steps* was 500 for everything keeps the 500: write 20 there.
+
+ A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
 module that reaches a limit ends in an error, and the game goes on.
 
 ## What is in the game
@@ -49,7 +56,7 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | programs that print, read the clock or keep files (WASI 0.1) | [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into the program. Or send [`wasi.wasm`](../plugins/wasi/README.md) with it, 4 KB |
 | programs of WASI 0.2 and 0.3 without sockets and links between files, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
 | modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
-| plugins that ask a server by themselves, over `wasi:http` | the converter. The app has to name the servers: [Servers](#plugins-that-ask-a-server) |
+| plugins that ask a server by themselves, over `wasi:http` | the converter. At first it may ask [any server](#plugins-that-ask-a-server) |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
@@ -104,7 +111,18 @@ The functions of your own game belong here too. A plugin can do later only what 
 
 ### Plugins that ask a server
 
-Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. An empty line allows nothing, and the Console of the editor names a line that is no server. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
+A module can ask servers over `wasi:http`, in ordinary Rust, C or JavaScript. *Servers* of the component says which:
+
+| A line in *Servers* | What the module may ask |
+|---|---|
+| `*`, at first | any server, over https and with any port |
+| `http://*` | any without TLS. Unity has to allow it too: *Allow downloads over HTTP* in the Player Settings |
+| `api.example.com`, `api.example.com:8443`, `http://localhost:8080` | this one |
+| no line | none |
+
+**Does a module come from strangers? Write a list.** For plugins of your own team leave it as it is: then a later plugin can ask a server that nobody knew on the day of the release. [The kit for a live game](../docs/live-game.md#publish) can also send the list.
+
+**An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
 
 This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 151 KB and not 181. A plugin that asks a server then hears that it is denied.
 
@@ -112,10 +130,10 @@ This is Unity's own network code, like the source *Url*. So the page *Project Se
 
 An app stays on phones for years, and many people never update it. A server can replace each plugin. It cannot replace this, so decide it before the release:
 
-- **The names of your servers,** in *Url* and *Servers*. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
+- **The name of your server,** in *Url*, and those in *Servers* when you wrote a list. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
 - **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
-- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes *Million Steps* and *Memory Megabytes* from its plan. Without the kit read them from a file of your server.
+- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes the steps, the memory, the download and the servers from its plan. Without the kit read them from a file of your server.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
 - **Speed.** A script engine from a server is interpreted, always.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.

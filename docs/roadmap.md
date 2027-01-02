@@ -65,11 +65,11 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 ## Trust in the team that writes the plugin
 
-An idea to talk over, and nothing is decided. Whoever writes a plugin mostly makes the game too, so a limit that only holds back their own code could go:
+Whoever writes a plugin mostly makes the game too, so a limit that only holds back their own code can go. Sockets are an idea to talk over, and the rest is decided:
 
-- **Any server.** Today each name stands in `Servers`, which the game sets in C#. An app that never changes the list cannot ask a new server later, and no download repairs that. So this one belongs before 0.1.0: one entry that means all, or a list that the server sends as it sends the other limits.
+- **Any server:** done on 2027-01-01. [What a plugin may ask](../unity/settings.md#plugins-that-ask-a-server).
 - **Sockets,** as a part that is off at first. An app without it gets them only with an update. They do not work in a browser.
-- **No count of steps** for code that one trusts, if it brings speed. That is not measured.
+- **No limit of steps:** done on 2027-01-01, `WasmBehaviour.NoLimit`. The engine still counts them. Whether a core without that count is faster is not measured.
 
 What stays in any case: a mistake in a plugin does not end the game or write into its memory. That protects the team from itself, and costs little.
 
