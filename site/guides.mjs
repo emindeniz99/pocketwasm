@@ -108,6 +108,7 @@ export const out = {
   'docs/another-engine.md': 'for who works on the bindings',
   'docs/ask-for-a-review.md': 'for the maintainer',
   'docs/decisions.md': 'why the engine is as it is, for who changes it',
+  'docs/faults-of-others.md': 'faults that we found in the software of others, for the maintainer who reports them',
   'docs/how-it-works.md': 'the inside of the core, for who reviews its code',
   'docs/memory.md': 'a decision about the core, with its trial',
   'docs/objects.md': 'a decision about the core, with its trial',
