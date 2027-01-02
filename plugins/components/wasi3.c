@@ -130,7 +130,12 @@ static void put(Flow *f, u32 length) {
 static __attribute__((noinline)) void writeAll(Flow *f) {
 	int aside;
 	// Reading nothing waits until the program writes. Its write ends with the second read, and it does not run before this is through, so what it wrote is out even when its next step is an error.
-	while (f->error == 0 && (ASIDE(getBytes(f->stream, BUFFER(f), 0)) & 15) == 0) put(f, (u32)ASIDE(getBytes(f->stream, BUFFER(f), ROOM)) >> 4);
+	while (f->error == 0 && (ASIDE(getBytes(f->stream, BUFFER(f), 0)) & 15) == 0) {
+		int said = ASIDE(getBytes(f->stream, BUFFER(f), ROOM));
+		put(f, (u32)said >> 4);
+		// It can write and go before this runs. One more read would be an error then.
+		if (said & 15) break;
+	}
 	leaveBytes(f->stream);
 	finish(f);
 }
