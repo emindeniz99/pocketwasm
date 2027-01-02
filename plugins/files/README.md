@@ -18,6 +18,8 @@ A program needs it only when it opens files. The time, random numbers, arguments
 void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
 ```
 
+The component *WebAssembly* of Unity does this by itself, for a plugin that has files there: [without a line of C#](../../unity/settings.md#in-the-component).
+
 A program that you run over many frames with `Begin` does not say when it ends. Call `Services.End(instance.Store)` then.
 
 `files.wasm` keeps the names, folders and open files of programs, for the class `Services` in the game. C# gives it only the bytes of three files. So the C# is small, and the file system can come from your server with the first program that needs it. With a `Folder` and without it `AddTo` says that it is missing, and so do `ReadFile` and `WriteFile`.
@@ -29,7 +31,7 @@ services.WriteFile("levels/1.txt", bytes);
 
 ## Four rules for the game
 
-- **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together.
+- **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together. Several programs may have their files in one folder of the device, when each `Services` has another `Label`: `files-shop.0` with `-shop`.
 - **One thread at a time.** A second one gets an `InvalidOperationException`, and nothing is changed.
 - **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and [has an end](#what-it-costs), but it can throw the saves away, and take 1 MB more than `MaxBytes` at each start.
 - **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MaxBytes` in one call, so ask for names that you know.

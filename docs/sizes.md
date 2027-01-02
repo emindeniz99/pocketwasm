@@ -11,7 +11,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 | The package for Unity, with its component | Symbol | Minimal | High |
 |---|---|---:|---:|
-| **Full**, all of WebAssembly 3.0 | `FULL` | 360299 | 361583 |
+| **Full**, all of WebAssembly 3.0 | `FULL` | 254088 | 247971 |
 | **Tiny**, which a new project has | `TINY` | 181202 | 176354 |
 | Tiny, in a game that asks no server | `OFFLINE` | 150717 | 142437 |
 | The smallest: that, without all that Tiny has for later | `LEAN` | 113707 | 106078 |
@@ -36,7 +36,6 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Joining | `WASM_NO_JOIN` | 4212 | 6280 |
 | Services | `WASM_NO_SERVICES` | 42274 | 39578 |
 | Files for programs | `WASM_NO_FILES` | 10730 | 12261 |
-| Sockets | `WASM_NO_SOCKETS` | 108167 | 116623 |
 | Calls of a trap | `WASM_NO_TRACES` | 4560 | 5405 |
 | Faster on phones | `WASM_NO_SECOND_SWITCH` | 562 | 1060 |
 | Unity components | `WASM_NO_BEHAVIOUR` | 42486 | 55306 |
@@ -50,6 +49,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Programs for threads | `WASM_ATOMICS` | 2135 | 2381 |
+| Sockets | `WASM_SOCKETS` | 108167 | 116623 |
 | The browser's engine | `WASM_BROWSER` | 750 | 698 |
 | Signed modules | `WASM_SIGNATURES` | 4885 | 9061 |
 | One class for all guests | `WASM_GUESTS` | 58307 | 51493 |

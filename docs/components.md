@@ -175,7 +175,7 @@ services.Close();
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
-A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. A program in Go looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: give it one. To let a program sleep, give one and use `Begin`:
+**A program that sleeps** waits by itself in a call that `Begin` made, and your game goes on. In any other call a sleep ends at once, for nothing may hold up the game. A program in Go then looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: run it with `Begin`. Give a `Sleep` when the time is another one, such as in a game that stands still:
 
 ```csharp
 services.Sleep = (call, nanoseconds) => { Pending later = call.Later(); After(nanoseconds, () => later.Done()); };
@@ -196,7 +196,8 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 
 - **`Hosts` says which servers, and at first it is `"*"`: any, over https and with any port.** You trust who wrote the program, for it is mostly you. `"http://*"` allows any without TLS: a request that anybody on the way can read should not go out because somebody forgot an `s`, and iOS, Android and Unity stop those at first too.
 - **Plugins of strangers? Write a list,** of whole names: `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows that server without TLS. But for the two lines above no line stands for several servers, and with an empty list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
-- **The other rules** are sizes, seconds, requests at once and in a minute, methods. An answer that the plugin takes as it comes has [limits of its own](#an-answer-that-stays-open). A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
+- **How many and how large** has [no limit at first](#no-limits-at-first).
+- **The other rules** are the letters of an address, the bytes of the headers, and the methods. A program that breaks a rule gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
 - **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. So with `"*"` nobody is sent on to `http://`. Your own `send` must not follow redirects.
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
 - **Use `Begin` and call `Update` in each frame.** `UnityHttp` does the second. `RunProgram` and `Call` cannot wait for an answer.
@@ -208,7 +209,13 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 - **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
-Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. What comes before the end goes to `Part` of the request. A function that does not look at `Part` is right too, and its plugins get whole answers. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`, with pieces.
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. What comes before the end goes to `Part` of the request. A function that does not look at `Part` is right too: its plugins get whole answers, and each of them stays with your function until its end. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`, with pieces.
+
+### No limits at first
+
+A plugin may ask as often as it wants, and send and get as much as it wants: `RequestsAtOnce`, `RequestsInMinute`, `BytesSent` and `BytesReceived` are `HttpRules.NoLimit`. What protects the game itself stays. All bodies that wait in memory have 32 MB together, `BytesHeld`, so one that the program does not take in pieces has no more than that. And a request that nobody answers ends after 30 seconds, `Seconds`, which then count from one byte to the next.
+
+**A mistake in a loop then asks your server as fast as each phone can.** Such a plugin is taken back or held in by [the plan of the kit](live-game.md#the-limits-of-a-plugin), `--requests-in-minute 30`, without an update. For plugins of strangers write numbers before the release, as they stood here until 2027-01-02: 4 at once, 30 in a minute, 16,000 bytes to send and 1,000,000 to get.
 
 ### An answer that stays open
 
@@ -234,11 +241,11 @@ async fn main() -> Result<(), Error> {
 }
 ```
 
-- **It stays open while something comes.** `HttpRules.Seconds`, 30 at first, counts until the head is there, and then from one byte to the next. So let your server write a line every 15 seconds, such as `: still here`, and it stays open for hours in each app that is out. If your server cannot do that, set `Seconds = 3600` before the release. A plugin can ask for less, with `between-bytes-timeout`.
+- **It stays open while something comes.** `HttpRules.Seconds`, 30 at first, counts until the head is there, and then from one byte to the next. So let your server write a line every 15 seconds, such as `: still here`, and it stays open for hours in each app that is out. If your server cannot do that, set `Seconds = 3600` before the release, or let the plan say `--request-seconds 3600`. A plugin can ask for less, with `between-bytes-timeout`.
 - **It can break off at any time,** and then reading ends with an error: `connection-terminated`, or `connection-read-timeout` when no byte came for so long. So it is when the phone drops the connection of an app in the background. Ask again, and wait longer each time.
 - **Drop the body, and the request ends** on the network too. With 0.3 that takes up to 0.2 seconds while nothing comes.
-- **It counts as one of the 4 requests at once** for as long as it is open.
-- **A plugin that reads too slowly** gets the error `HTTP-response-body-size` when more than `BytesHeld` waits, 4 MB for all bodies together. Unity's network cannot wait for a plugin. One of `HttpClient` does, and nothing is lost there.
+- **It counts as one of the requests at once** for as long as it is open, when a game limits them.
+- **A plugin that reads too slowly** gets the error `HTTP-response-body-size` when more than `BytesHeld` waits, 32 MB for all bodies together. Unity's network cannot wait for a plugin. One of `HttpClient` does, and nothing is lost there.
 - **A script as text** gets news when your game gives it a function for them: a method of a class with `[Guest]` that returns a `Task<string>`, and your C# reads the answer.
 - **In a WebGL build** nobody has tried it, and [Unity's page](https://docs.unity.com/en-us/engine/6000.0/manual/platform-specific/webgl/develop/networking) does not say whether the bytes come before the end there. If they do not, an answer that ends comes as a whole, and one that never ends gives nothing.
 

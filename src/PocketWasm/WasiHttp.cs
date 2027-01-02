@@ -103,20 +103,25 @@ namespace PocketWasm
         /// <summary>Those that a program may use. CONNECT and TRACE never go out.</summary>
         public string[] Methods = { "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH" };
 
-        /// <summary>At once: those that the network has, also when the program gave one up, until its answer came.</summary>
-        public int RequestsAtOnce = 4,
-            RequestsInMinute = 30;
+        /// <summary>For the numbers of requests and bytes here: as many as the program wants. What waits in memory ends at <see cref="BytesHeld"/> all the same.</summary>
+        public const int NoLimit = int.MaxValue;
+
+        /// <summary>At once: those that the network has, also when the program gave one up, until its answer came. For programs of strangers write numbers here, such as 4 and 30: a server of somebody else could hear of a loop without an end from each player.</summary>
+        public int RequestsAtOnce = NoLimit,
+            RequestsInMinute = NoLimit;
         public int LettersInUrl = 2000,
-            BytesOfHeaders = 8000,
-            BytesSent = 16000;
+            BytesOfHeaders = 8000;
 
-        /// <summary>Of one answer that the program gets as a whole. One that it takes in pieces can be longer and need not end: when half of this waits to be read, a network that can wait does so.</summary>
-        public int BytesReceived = 1000000;
+        /// <summary>Of the body of one request.</summary>
+        public int BytesSent = NoLimit;
 
-        /// <summary>All bodies together that the program has not read to the end yet, or that the network still sends. An answer in pieces that comes faster than the program reads breaks off here. A language with a garbage collector, such as JavaScript, lets go of them late. Beside them the network may hold the answers that are on their way, <see cref="RequestsAtOnce"/> times <see cref="BytesReceived"/>.</summary>
-        public int BytesHeld = 4000000;
+        /// <summary>Of one answer that the program gets as a whole. One that it takes in pieces can be longer and need not end.</summary>
+        public int BytesReceived = NoLimit;
 
-        /// <summary>How long one request may take. With an answer in pieces: how long until its head is there, and then how long the program waits for the next byte. So an answer that says something now and then stays open. A program can ask for less.</summary>
+        /// <summary>All bodies together that wait in memory: those that the program has not read to the end yet, and those that the network still sends. So one body has no more than this either, unless the program takes it in pieces. One that comes faster than the program reads breaks off here; a network that can wait does so when half of it waits. A language with a garbage collector, such as JavaScript, lets go of them late.</summary>
+        public int BytesHeld = 32000000;
+
+        /// <summary>How long until the head of an answer is there, and then how long from one byte to the next. So a long answer comes to its end, and one that says something now and then stays open. A program can ask for less. A large body on a slow network needs more.</summary>
         public double Seconds = 30;
     }
 
@@ -132,16 +137,16 @@ namespace PocketWasm
         /// <summary>Null: there is none.</summary>
         public byte[] Body;
 
-        /// <summary>A longer answer is an error, so stop reading there. With <see cref="Part"/> it is as much as you may hold before you give it.</summary>
+        /// <summary>A longer answer is an error, so stop reading there. When you call <see cref="Part"/> it is as much as you may hold before you give it.</summary>
         public int MaxBytes;
 
-        /// <summary>How long it may take. With <see cref="Part"/> only until the head is there, and the rest is not yours to count: Stop comes.</summary>
+        /// <summary>How long until the head is there. Who calls <see cref="Part"/> need not count: Stop comes.</summary>
         public double Seconds;
 
         /// <summary>Set it in your function, to what ends this request in the network: it is called once when the program gave the request up, its time is over or too much came, from the thread of the program. The answer has to come all the same, with any error, and the request counts until then.</summary>
         public Action Stop;
 
-        /// <summary>Not null: the program takes the answer as it comes. Call this from any thread, first with Status and Headers as soon as they are there, and then with each new piece of the body in Body, an array that stays as it is. False: much waits for the program, so read no more from the network until <c>Part(null)</c>, which only asks, says true. A network that cannot wait goes on, and the program gets an error when it is too much. At the end give the answer as always: what came already need not be in it, and its Error says how it ended. Who does not look at this and gives the whole answer at the end is right too.</summary>
+        /// <summary>Takes the answer as it comes. Call this from any thread, first with Status and Headers as soon as they are there, and then with each new piece of the body in Body, an array that stays as it is. False: much waits for the program, so read no more from the network until <c>Part(null)</c>, which only asks, says true. A network that cannot wait goes on, and the program gets an error when it is too much. At the end give the answer as always: what came already need not be in it, and its Error says how it ended. Who does not look at this and gives the whole answer at the end is right too, but a program that wants an answer in pieces gets it late, and each answer stays with you until then.</summary>
         public Func<WasiResponse, bool> Part;
     }
 
@@ -306,7 +311,7 @@ namespace PocketWasm
                 if (one == null)
                     continue;
                 // Bytes that wait for the program are not the network's fault.
-                if (one.IsSent && !one.IsOver && one.Length == 0 && one.Until <= now)
+                if (one.IsSent && !one.IsOver && (one.Length == 0 || !one.InPieces) && one.Until <= now)
                     Set(one, new WasiResponse { Error = HttpError.Timeout }, false);
                 if (one.WaitUntil <= now)
                     Wake(one);
@@ -352,7 +357,8 @@ namespace PocketWasm
                     last = next;
                     one.Coming += Size(answer);
                 }
-                return one.Coming + one.Length <= rules.BytesReceived / 2;
+                // The program reads a whole one only at its end, so nobody waits for that.
+                return one.Coming + (one.InPieces ? one.Length : 0) <= rules.BytesHeld / 2;
             }
         }
 
@@ -414,7 +420,7 @@ namespace PocketWasm
             if (isHead && error == HttpError.None)
                 error = Head(one, a);
             byte[] more = a?.Body ?? new byte[0];
-            if (error == HttpError.None && !one.InPieces && more.Length > rules.BytesReceived)
+            if (error == HttpError.None && !one.InPieces && more.Length > rules.BytesReceived - one.Length)
                 error = HttpError.AnswerTooLong;
             if (error == HttpError.None && more.Length > Room)
                 error = (HttpError)(
@@ -422,15 +428,31 @@ namespace PocketWasm
                 );
             if (error == HttpError.None && more.Length > 0)
                 Add(one, more);
-            if (isHead)
-                one.Status = error == HttpError.None ? a.Status : -(int)error;
+            if (isHead && error == HttpError.None)
+                one.Status = a.Status;
+            // The program has nothing of a whole one yet.
+            if (error != HttpError.None && (isHead || !one.InPieces))
+            {
+                LetGo(one);
+                one.Headers = new byte[0];
+                one.Status = -(int)error;
+            }
             one.Error = error;
             one.IsOver = !isPart || error != HttpError.None;
             one.Until = After(one.Pause);
-            news = true;
-            Wake(one);
+            if (one.InPieces || one.IsOver)
+            {
+                news = true;
+                Wake(one);
+            }
             if (error != HttpError.None)
                 Stop(one);
+        }
+
+        // What the program may know: a whole answer only when all of it is there.
+        static int State(One one)
+        {
+            return one.InPieces || one.IsOver ? one.Status : 0;
         }
 
         static void Wake(One one)
@@ -438,6 +460,12 @@ namespace PocketWasm
             one.Wait?.Done();
             one.Wait = null;
             one.WaitUntil = long.MaxValue;
+        }
+
+        // No array of .NET is longer.
+        static int Twice(int length)
+        {
+            return (int)Math.Min(2L * length, 0x7FFFFFC7);
         }
 
         // For bodies, beside those that are here or with the network.
@@ -460,7 +488,7 @@ namespace PocketWasm
             {
                 if (end + more.Length > one.Body.Length)
                 {
-                    var larger = new byte[2 * length];
+                    var larger = new byte[Twice(length)];
                     Array.Copy(one.Body, one.From, larger, 0, one.Length);
                     one.Body = larger;
                     one.From = 0;
@@ -532,7 +560,7 @@ namespace PocketWasm
                 held += more.Length;
                 c.Spend(100 + (more.Length >> 2));
                 if (one.Length + more.Length > one.Body.Length)
-                    Array.Resize(ref one.Body, Math.Min(rules.BytesSent, 2 * (one.Length + more.Length)));
+                    Array.Resize(ref one.Body, Math.Min(rules.BytesSent, Twice(one.Length + more.Length)));
                 more.CopyTo(new Span<byte>(one.Body, one.Length, more.Length));
                 one.Length += more.Length;
                 return 0;
@@ -569,8 +597,10 @@ namespace PocketWasm
                     return -(int)error;
                 one.IsSent = true;
                 one.Until = After(request.Seconds);
-                if (one.InPieces)
-                    request.Part = part => Put(one, part, true);
+                if (!one.InPieces)
+                    one.Pause = request.Seconds;
+                // Also of a whole one: so what comes counts for BytesHeld, and not only at its end.
+                request.Part = part => Put(one, part, true);
                 send(request, answer => Put(one, answer, false));
                 // Behind it, for an exception of the game leaves nothing in the network.
                 one.Request = request;
@@ -582,7 +612,7 @@ namespace PocketWasm
             imports.Add("http", "state", "i:i", c =>
             {
                 Take();
-                return Find(c.Int(0)).Status;
+                return State(Find(c.Int(0)));
             });
             // read(request, what, from, to): bytes of the answer from a place on: its headers (what 0), or its body (1). How many, 0 at the end. With stream the body goes on where the last read ended, whatever the place: -100 when nothing is there yet, -error when it broke off, and with no room how many bytes wait.
             imports.Add("http", "read", "iiiii:i", c =>
@@ -603,7 +633,7 @@ namespace PocketWasm
                         return one.Length;
                     from = 0;
                 }
-                if (one.Status == 0)
+                if (State(one) == 0)
                     return 0;
                 int all = isBody ? one.Length : one.Headers.Length,
                     count = Math.Min(room, all - from);
@@ -662,7 +692,7 @@ namespace PocketWasm
                 c.Spend(1000);
                 Take();
                 One one = Find(c.Int(0));
-                if (one.Status == 0)
+                if (State(one) == 0)
                     one.Wait = c.Later();
                 return 0;
             });
@@ -672,7 +702,7 @@ namespace PocketWasm
                 c.Spend(1000);
                 Take();
                 One one = Find(c.Int(0));
-                if (one.Length > 0 || one.IsOver || c.Long(1) <= 0)
+                if (one.InPieces && one.Length > 0 || one.IsOver || c.Long(1) <= 0)
                     return 0;
                 one.Wait = c.Later();
                 one.WaitUntil = After(c.Long(1) / 1e9);
@@ -798,7 +828,7 @@ namespace PocketWasm
                 Url = url.ToString(),
                 Headers = headers.ToArray(),
                 Body = content,
-                MaxBytes = one.InPieces ? rules.BytesHeld : rules.BytesReceived,
+                MaxBytes = one.InPieces ? rules.BytesHeld : Math.Min(rules.BytesReceived, rules.BytesHeld),
                 Seconds = seconds,
             };
             return HttpError.None;

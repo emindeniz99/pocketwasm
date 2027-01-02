@@ -9,6 +9,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="../Wasi/Raw.cs" />
-		<ProjectReference Include="../../src/PocketWasm.Components/PocketWasm.Components.csproj" />
+		<ProjectReference Include="../../src/PocketWasm.Components/PocketWasm.Components.csproj" AdditionalProperties="Ticks=$([MSBuild]::Escape('$(Ticks)'))%3BWASM_SOCKETS" />
 	</ItemGroup>
 </Project>

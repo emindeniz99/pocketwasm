@@ -789,6 +789,13 @@ namespace PocketWasm
             get { return Names(Imports); }
         }
 
+        /// <summary>The bytes of the first custom section with this name, or null. Tools put there what a game may want of the file and the engine does not.</summary>
+        public byte[] Section(string name)
+        {
+            var r = new Reader(Bytes, 0, 0);
+            return r.Find(name) ? Bytes.AsSpan(r.P, r.End - r.P).ToArray() : null;
+        }
+
         static string[] Names(Item[] items)
         {
             bool imports = items.Length > 0 && items[0].Module != null;

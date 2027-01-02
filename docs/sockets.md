@@ -2,7 +2,7 @@
 
 A plugin can open connections over TCP and UDP: for a protocol that is not HTTP, or for news that your server sends by itself, such as a live table of scores. **When a question and an answer are enough, [a request over HTTP](components.md#ask-a-server) is the better way:** it is encrypted, runs in a browser and is in every new project. For messages between players take [the connection that your game has already](several-players.md).
 
-**The tick *Sockets*** in *Project Settings > WebAssembly* puts it into a game. *Full* has it, and *Tiny*, which a new project gets, does not: it adds 108 to 117 KB to the download, nearly all of it .NET's own code. Decide before the release, for no download brings it later. In .NET it is there.
+**The tick *Sockets*** in *Project Settings > WebAssembly* puts it into a game. It is off at first, in *Full* as in *Tiny*: it adds 108 to 117 KB to the download, nearly all of it .NET's own code. Decide before the release, for no download brings it later. In .NET it is the define `WASM_SOCKETS`.
 
 ## The plugin
 
@@ -77,7 +77,7 @@ Console.WriteLine($"the game went on: {frames > 30}");
 ```
 
 ```sh run
-dotnet run --project game
+dotnet run --project game -p:Ticks=WASM_SOCKETS    # or beside the engine in game.csproj: docs/net.md
 ```
 
 ```text
@@ -125,7 +125,7 @@ A name stands for the addresses that the plugin got when it looked the name up, 
 
 **What the list does not hold:** many names can share one address, as behind Cloudflare, and then the plugin reaches all of them. And whoever owns the name decides where it leads, also into the player's home. For a plugin of strangers leave the tick off.
 
-`MaxSockets`, 32 at first, counts connections and names that are looked up. `MaxBuffer`, 1 MB, is the most that a plugin may have the system keep for a connection in each direction. Without a word of the plugin the system decides.
+`MaxSockets`, 32 at first, counts connections and names that are looked up. `MaxBuffer`, 1 MB, is the most that a plugin may have the system keep for a connection in each direction. Without a word of the plugin the system decides. [The plan of the kit](live-game.md#the-limits-of-a-plugin) can set both.
 
 ## What to know
 

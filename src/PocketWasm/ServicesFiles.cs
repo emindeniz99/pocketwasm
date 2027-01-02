@@ -20,11 +20,6 @@ namespace PocketWasm
         [Obsolete(Off, true)]
         public string Folder;
 
-        static bool HasFiles(Imports imports)
-        {
-            return false;
-        }
-
         /// <summary>Nothing to do without files.</summary>
         public void Flush() { }
 
@@ -36,6 +31,12 @@ namespace PocketWasm
 
         /// <summary>The folder that the program may use, such as one below Application.persistentDataPath. It has to be there. Null: no files. Give each program its own, and two that run at one time never the same.</summary>
         public string Folder;
+
+        /// <summary>Stands in the names of the three files in <see cref="Folder"/>, such as files-shop.0 with "-shop". So many programs have their files in one folder of the device, such as Application.persistentDataPath, and no code of .NET that makes folders comes into the app, 4 KB.</summary>
+        public string Label = "";
+
+        /// <summary>Gets a sentence when the device refuses a program something, or has files that nobody can read, for the log. The program only learns a number.</summary>
+        public Action<string> Refused;
 
         /// <summary>Whether the program may only read there.</summary>
         public bool IsReadOnly;
@@ -67,6 +68,9 @@ namespace PocketWasm
 
         bool isReady;
 
+        // The arguments of each function, on their way.
+        readonly long[][] given = new long[15][];
+
         // The number of the program that calls, and how many there were: each has files of its own open.
         int of,
             programs;
@@ -87,52 +91,40 @@ namespace PocketWasm
         byte[] own;
         Exception error;
 
-        bool HasFiles(Imports imports)
-        {
-            if (Files == null && Folder == null)
-                return false;
-            Instance system = System();
-            int number = ++programs;
-            Action ended = () => Own(".left", null, null, number);
-            string[] all = Functions.Split(' ');
-            for (int i = 0; i < all.Length; i += 2)
-            {
-                Function f = system.Function(all[i]);
-                var a = new long[f.Type.Params.Length];
-                int cost = i < 8 ? 0 : 5000;
-                imports.Add("app", all[i], all[i + 1], c =>
-                {
-                    for (int k = 0; k < a.Length; k++)
-                        a[k] = c.Long(k);
-                    c.Spend(cost);
-                    c.Memory.Store.Ended = ended;
-                    return Ask(c, f, a, number);
-                });
-            }
-            return true;
-        }
-
         // A program calls the file system, which takes its steps from what the program has left.
-        long Ask(Call c, Function f, long[] a, int number)
+        long Ask(Call c, int what, string name, int number, Action ended)
         {
+            Function f = System().Function(name);
+            int count = f.Type.Params.Length;
+            // The same one each time, unless a game gave another file system.
+            long[] a = given[what] = given[what]?.Length == count ? given[what] : new long[count];
+            for (int k = 0; k < a.Length; k++)
+                a[k] = c.Long(k);
+            c.Spend(what < 4 ? 0 : 5000);
+            c.Memory.Store.Ended = ended;
             int thread = Enter();
             Memory was = program;
             int wasOf = of;
             long wasHeld = held;
             Store store = system.Store;
             long before = store.Fuel,
-                left = c.Memory.Store.Left;
+                left = c.Memory.Store.Left,
+                began = 0;
             program = c.Memory;
             of = number;
+            error = null;
             try
             {
                 // What is there already is read with steps of its own, at the start and after a call that ended in the middle.
                 held = 1;
-                bool wasReady = isReady || Call(system.Function(".start"), Enough(), 0) >= 0;
+                if (!isReady)
+                    began = Call(system.Function(".start"), Enough(), 0);
                 isReady = false;
                 held = 0;
                 long r = Call(f, left, a);
-                isReady = wasReady;
+                isReady = began >= 0;
+                if (error != null || began < 0)
+                    Refused?.Invoke(Why(began));
                 c.Spend(left + held - store.Unused);
                 return r;
             }
@@ -175,10 +167,10 @@ namespace PocketWasm
         long Call(Function f, long fuel, params long[] a)
         {
             // The first is for a call from outside, the second for one inside of another: a function of the game that writes may read a file.
-            limits.Fuel = system.Store.Fuel = fuel;
+            limits.Fuel = f.Store.Fuel = fuel;
             // Another store would pay for the call, and could not give more than it has. These functions say themselves who pays, and how much.
             Store from = Store.Caller;
-            if (from == null || from == system.Store)
+            if (from == null || from == f.Store)
                 return f.Call(a);
             long had = from.Fuel;
             from.Fuel = 1L << 61;
@@ -222,11 +214,33 @@ namespace PocketWasm
             finally
             {
                 user = thread;
-                there = -1;
-                isReady = false;
-                for (int i = 0; i < 6; i++)
-                    Forget(i);
+                Forget();
             }
+        }
+
+        void Forget()
+        {
+            there = -1;
+            isReady = false;
+            for (int i = 0; i < 6; i++)
+                Forget(i);
+            // The next program may come with another one, and with other numbers here.
+            system = null;
+        }
+
+        /// <summary>Closes all files and deletes them, such as for a player who wants nothing to be kept. Gives whether all are gone. A program that goes on has an empty folder.</summary>
+        public bool Delete()
+        {
+            bool isGone = true;
+            Forget();
+            for (int i = 0; i < 6; i++)
+                isGone &= KeptFile.Delete(Path(i));
+            return isGone;
+        }
+
+        string Path(int i)
+        {
+            return Folder + "/files" + Label + "." + i % 3 + (i > 2 ? ".damaged" : "");
         }
 
         // ---- for the game
@@ -286,7 +300,8 @@ namespace PocketWasm
             string wasPath = this.path;
             byte[] wasOwn = own;
             int thread = Enter();
-            long before = system.Store.Fuel,
+            Store store = system.Store;
+            long before = store.Fuel,
                 wasHeld = held,
                 r;
             held = 1;
@@ -308,23 +323,25 @@ namespace PocketWasm
                 user = thread;
                 this.path = wasPath;
                 own = wasOwn;
-                system.Store.Fuel = before;
+                store.Fuel = before;
             }
             // -1: no such file.
             if (r < -1)
-                throw new IOException(
-                    "the files in "
-                        + Folder
-                        + ": "
-                        + (
-                            error != null ? error.Message
-                            : r == -Later
-                                ? "a later files.wasm wrote them. This one does not know the form, and touched nothing"
-                            : "error " + -r
-                        ),
-                    error != null ? error.HResult : 0
-                );
+                throw new IOException(Why(r), error != null ? error.HResult : 0);
             return r;
+        }
+
+        string Why(long r)
+        {
+            return "the files in "
+                + Folder
+                + ": "
+                + (
+                    error != null ? error.Message
+                    : r == -Later
+                        ? "a later files.wasm wrote them. This one does not know the form, and touched nothing"
+                    : "error " + -r
+                );
         }
 
         // ---- the door for the file system: see files.c
@@ -456,11 +473,6 @@ namespace PocketWasm
         }
 
         // The first is all blocks, two are the index, and three what was damaged.
-        string Path(int i)
-        {
-            return Folder + "/files." + i % 3 + (i > 2 ? ".damaged" : "");
-        }
-
         FileStream Disk(int i)
         {
             return disk[i] = disk[i]

@@ -8,6 +8,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Joining in every app: what was looked at](2027-01-02-joining-in-every-app.md)
 - [The beta of Unity 7: what works and what does not](2027-01-02-the-beta-of-unity-7.md)
 - [Two requests in one frame: the second one waits](2027-01-02-two-requests-in-one-frame.md)
+- [What no download brings](2027-01-02-what-no-download-brings.md)
 - [What phones found in sockets and in answers that come in pieces](2027-01-02-what-the-phones-found.md)
 
 ## 2027-01-01

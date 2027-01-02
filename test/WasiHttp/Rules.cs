@@ -496,6 +496,168 @@ static partial class Program
     }
 
     // An answer that the program takes as it comes.
+    // What a program may ask when the game says nothing: all it wants, but for what would fill the memory and for a request that nobody answers.
+    static void NoLimits(Module module)
+    {
+        const string head = "GET\nhttps\napi.example.com\n/\n";
+        string times(string what, int count)
+        {
+            return what.Length == 0 ? "" : what.Replace("0 ", "").Length + " of " + count + " refused";
+        }
+        var raw = new Raw(module, new HttpRules(), long.MaxValue);
+        string all = "";
+        for (int i = 0; i < 900; i++)
+            all += raw.Send(raw.I.Call("open"), head) + " ";
+        Same(times(all, 900) + " " + raw.Log.Count, "0 of 900 refused 0", "900 requests at once");
+        raw.Http.Clear();
+        raw = new Raw(module, new HttpRules(), long.MaxValue);
+        long id = raw.I.Call("open");
+        all = "";
+        for (int i = 0; i < 50; i++)
+            all += raw.Write(id, 100000) + " ";
+        Same(
+            times(all, 50)
+                + " "
+                + raw.Send(id, head.Replace("GET", "POST"), long.MaxValue, true)
+                + " "
+                + raw.Sent[0].Body.Length,
+            "0 of 50 refused 0 5000000",
+            "a body of 5 MB"
+        );
+        raw.Answers[0](new WasiResponse { Status = 200, Body = new byte[20000000] });
+        raw.Http.Update();
+        Same(
+            raw.I.Call("state", id) + " " + raw.I.Call("read", id, 1, 19999990, 2000, 9),
+            "200 9",
+            "an answer of 20 MB"
+        );
+        Same(new HttpRules().Seconds + "", "30", "one that nobody answers ends");
+        // What waits has an end, whoever holds it: answers that are there, on their way, and bodies that go out.
+        long next = raw.I.Call("open");
+        raw.Send(next, head);
+        raw.Sent[1].Part(new WasiResponse { Status = 200, Body = new byte[11000000] });
+        raw.Http.Update();
+        raw.Sent[1].Part(new WasiResponse { Body = new byte[2000000] });
+        raw.Http.Update();
+        Same(
+            raw.I.Call("state", next) + " " + raw.Stops + " " + raw.Read(next) + " " + raw.Log[0],
+            "-29 1 0 bodies of more than 32000000 bytes together",
+            "33 MB that wait"
+        );
+        raw.Answers[1](null);
+        raw.Http.Update();
+        raw.I.Call("close", id);
+        raw.I.Call("close", next);
+        id = raw.I.Call("open");
+        raw.Send(id, head);
+        raw.Answers[2](new WasiResponse { Status = 200, Body = new byte[32000000] });
+        raw.Http.Update();
+        Same(raw.I.Call("state", id) + "", "200", "and all the room is there again");
+    }
+
+    // A whole answer that the network gives in pieces: the program knows nothing of it before its end.
+    static void Whole(Module module, Func<HttpRules> rules)
+    {
+        const string head = "GET\nhttps\napi.example.com\n/\n";
+        HttpRules few = rules();
+        few.BytesReceived = 10;
+        few.BytesHeld = 1000;
+        Raw raw = null;
+        long id = 0;
+        WasiRequest Begin(HttpRules with)
+        {
+            raw = new Raw(module, with);
+            id = raw.I.Call("open");
+            raw.Send(id, head);
+            return raw.Sent[0];
+        }
+        string State()
+        {
+            int n = (int)raw.I.Call("read", id, 1, 0, 2000, 9000);
+            return raw.I.Call("state", id)
+                + " "
+                + raw.I.Call("read", id, 0, 0, 3000, 9)
+                + " "
+                + (n > 0 ? raw.I.Memory.Text(2000, n) : n + "");
+        }
+        WasiRequest q = Begin(few);
+        Execution waits = raw.I.Begin("answer", id);
+        string got = waits.Run(1000) + " ";
+        got += q.Part(Body("one", 201)) + " " + q.Part(Body("two"));
+        raw.Http.Update();
+        got += " " + waits.Run(1000) + " " + State();
+        raw.Answers[0](Body("!", 200));
+        raw.Http.Update();
+        Same(
+            got + " " + waits.Run(1000) + " " + State(),
+            "False True True False 0 0 0 True 201 4 onetwo!",
+            "whole at its end"
+        );
+        // One that breaks off is an error, and nothing of it is there. Its room is free.
+        q = Begin(few);
+        q.Part(Body("one", 200));
+        raw.Http.Update();
+        raw.Answers[0](new WasiResponse { Error = HttpError.Terminated });
+        raw.Http.Update();
+        Same(State() + " " + raw.Stops, "-8 0 0 0", "one that breaks off");
+        // Longer than the game allows, in two pieces that are not.
+        q = Begin(few);
+        q.Part(Body("0123456", 200));
+        raw.Http.Update();
+        got = State();
+        q.Part(Body("7890"));
+        raw.Http.Update();
+        Same(got + ", " + State() + " " + raw.Stops, "0 0 0, -29 0 0 1", "one that is too long");
+        raw.Answers[0](null);
+        for (int i = 1; i < 4; i++)
+        {
+            id = raw.I.Call("open");
+            raw.Send(id, head);
+            raw.Answers[i](Body("0123456789", 200));
+        }
+        raw.Http.Update();
+        Same(State(), "200 4 0123456789", "and its room is free");
+        // The network goes on while the program waits for the end, and waits when the game does not look.
+        few.BytesReceived = HttpRules.NoLimit;
+        few.BytesHeld = 2000;
+        q = Begin(few);
+        got = "";
+        for (int i = 0; i < 4; i++)
+        {
+            got += q.Part(Body(new string('a', 400), 200)) + " ";
+            raw.Http.Update();
+        }
+        got += q.Part(Body(new string('a', 390))) + " ";
+        int more = 0;
+        while (more < 100 && q.Part(Body("")))
+            more++;
+        Same(got + more, "True True True True True 5", "who waits for whom");
+        // While something comes it goes on, also longer than one wait may be. And then nothing does.
+        few = rules();
+        few.Seconds = 0.2;
+        q = Begin(few);
+        got = "";
+        for (int i = 0; i < 5; i++)
+        {
+            System.Threading.Thread.Sleep(60);
+            q.Part(Body("a", 200));
+            raw.Http.Update();
+            got += raw.I.Call("state", id);
+        }
+        System.Threading.Thread.Sleep(220);
+        raw.Http.Update();
+        Same(got + " " + State() + " " + raw.Stops, "00000 -10 0 0 1", "a slow one, and one that stops");
+        // more is for pieces. Here it waits for the end, and not for a piece that read does not give.
+        q = Begin(rules());
+        q.Part(Body("one", 200));
+        raw.Http.Update();
+        waits = raw.I.Begin("more", id, long.MaxValue);
+        got = waits.Run(1000) + " ";
+        raw.Answers[0](Body("two", 200));
+        raw.Http.Update();
+        Same(got + waits.Run(1000) + " " + State(), "False True 200 4 onetwo", "more of a whole one");
+    }
+
     static void InPieces(Module module, Func<HttpRules> rules)
     {
         const string head = "GET\nhttps\napi.example.com\n/\n";
@@ -713,6 +875,7 @@ static partial class Program
                     "a|b",
                     "a;b",
                 },
+                RequestsAtOnce = 4,
                 RequestsInMinute = 1000,
             };
         }
@@ -957,6 +1120,8 @@ static partial class Program
         Servers(module);
         UnderWay(module, New);
         InPieces(module, New);
+        Whole(module, New);
+        NoLimits(module);
 
         // How many.
         raw = new Raw(

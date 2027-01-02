@@ -60,7 +60,7 @@ __attribute__((export_name("app_event"))) void app_event(int what) { if (what ==
 - **A number never changes its meaning, and new ones come behind the last.** Pass over a number that you do not know: an app of a later year may say more.
 - **It has to be short:** 20 million steps, about half a second on a cheap phone, or *Million Steps* of the component when that is less. Nothing in it may wait, for a server or with `sleep`.
 - **It does not come in the middle of another call.** The function of a frame gets a tenth of a second to end first. While a call of `Begin` stands in the middle of its work, 1 and 4 do not come at all, and 2 and 3 come when it has ended. So a plugin that calculates for many frames saves in between. A call that waits for an answer of the game holds nothing up.
-- **Write files to their end:** close them or call `fd_sync`. The game may have called `services.Flush()` before you, for Unity does not say which component hears it first.
+- **Write files to their end:** close them or call `fd_sync`. In the component all that is written goes to the disk after 1 and 4 by itself. A game with its own `Services` may have called `Flush()` before you, for Unity does not say which component hears it first.
 - **An error in it** stands in the Console and in `Error` of the component. The function of each frame goes on, and `app_event` is not called any more. The kit counts the error as any other and takes the version before. After an error in the function of a frame or in a call of `Begin` it is not called either: nobody knows what the plugin would save then. What `Call` throws is for the game to decide.
 - **With another type** it is a function of your own that has the same name, and nobody calls it. In a component it is `app-event`, for no name there has a `_`.
 
@@ -76,7 +76,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 
 - A word never changes its meaning. Pass over a word that you do not know.
 - `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them. `atomics`, `stack-switching`, `compact-imports` and `wide-arithmetic` are proposals that a build can take in.
-- `sockets` is there when the app has [the tick of that name](sockets.md), which *Tiny* leaves out. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
+- `sockets` is there when the app has [the tick of that name](sockets.md), which is in neither *Full* nor *Tiny*. A plugin that needs a connection can [ask in its plan for it](live-game.md#apps-of-different-ages).
 - `join` is there when a plugin can [make WebAssembly while it runs](#webassembly-that-a-plugin-makes). Only a plugin that is of no use without it needs the word in its plan: any other asks the app.
 - `lower.mjs -for "0.1.0 lower pause stacks-1 join app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
 - [The kit for a live game](live-game.md#apps-of-different-ages) needs no server that thinks: the plan says which of these words a plugin wants, and the app compares. `Imports.CanImport("game", "gift", "i:")` tells whether the game gives a function.
@@ -91,10 +91,10 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 | `time` | `i:l` | nanoseconds since 1970 (0), or since some moment and never going back (1) |
 | `random` | `ii:` | fills a place with random bytes |
 | `exit` | `i:` | ends the program with a number |
-| `sleep` | `l:` | the game goes on for so many nanoseconds |
+| `sleep` | `l:` | the plugin waits for so many nanoseconds, and the game goes on. In a call that cannot wait, such as `Call` of the component or `app_event`, it ends at once |
 | `move` | `iiiil:i` | reads or writes a stream or a file: 0, 1 and 2 are input, output and errors |
 | `kind`, `note`, `close` | `i:i`, `il:l`, `ii:i` | what an open number is, a number that the program keeps with it, and its end |
-| `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files`, which is [the tick *Files for programs*](../unity/settings.md#files-of-a-program), and the game gave a folder. Without it: "no such file" |
+| `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files`, which is [the tick *Files for programs*](../unity/settings.md#files-of-a-program), and a file system: the component gives the folder, and the plugin may [bring the file system itself](../unity/settings.md#in-the-component). Without one: "no such file" |
 
 **`http`, of the class `WasiHttp`.** `open`, `write`, `send`, `state`, `read`, `close`, `wait`, `answer`: a request in pieces, and an answer that comes later, as a whole. `stream`, called before `send`, asks for the answer as it comes: then `state` has the status as soon as the head is there, `read` of the body goes on where the last one ended and says -100 when nothing is there yet, and `more` waits for one request. An app of before has neither and answers `stream` with -52, which speaks for both, for `more` has no result: a plugin that goes on without looking gets the whole answer with the same calls. [services.wit](../plugins/components/services.wit) has the types. Errors are the places in the `error-code` of `wasi:http`, plus one and below 0. Any server over https at first, or only those that the game lists. `close` takes a request back, also in the middle of its answer. A request still goes out as a whole. One in pieces would be a function with a new name, and `write` behind `send` says -36 until then.
 

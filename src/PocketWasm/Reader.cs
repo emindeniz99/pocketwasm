@@ -182,6 +182,24 @@ namespace PocketWasm
             return n;
         }
 
+        // Goes into the first custom section of a module with this name, from P to End, or says that there is none.
+        public bool Find(string name)
+        {
+            P = Ints.Min(8, b.Length);
+            while (P < b.Length)
+            {
+                End = b.Length;
+                int id = Byte(),
+                    end = Count() + P;
+                // Nobody has looked at the signature yet. A name that goes on behind its section would cost the rest of the file, once for each section.
+                End = end;
+                if (id == 0 && Name() == name)
+                    return true;
+                P = end;
+            }
+            return false;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public int Skip(int n)
         {

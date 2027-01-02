@@ -65,7 +65,7 @@ namespace PocketWasm
         [Tooltip("For Url: a file that is larger is an error")]
         public float MaxDownloadMegabytes = 64;
 
-#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || WASM_SOCKETS && !UNITY_WEBGL)
         [Tooltip(
             "The servers that the module may ask by itself, over wasi:http or with a connection of its own. *: any, over https or a connection. http://*: any over http without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
@@ -107,6 +107,16 @@ namespace PocketWasm
         public int MemoryMegabytes = 64;
 
         [Tooltip(
+            "How deep functions of the module may call each other, 12 bytes each. They count against Memory Megabytes when there are so many"
+        )]
+        public int Depth = 1 << 13;
+
+        [Tooltip(
+            "How many variables and values between all running functions may have together, 8 bytes each. They count against Memory Megabytes when there are so many. A program that goes into itself very deep needs more of both"
+        )]
+        public int Registers = 1 << 17;
+
+        [Tooltip(
             "The most lines that the module may write into the Console in a frame, where a long one counts as one for each 200 letters. Then one line says how many were left out"
         )]
         public int LinesPerFrame = 100;
@@ -116,6 +126,21 @@ namespace PocketWasm
             "Whether the module may make WebAssembly while it runs and join it to itself, such as a language that translates its programs on the phone. What it makes is checked as any other module, can use what this one can, and counts against the same memory and steps. Set it before the first start"
         )]
         public bool Joins = true;
+#endif
+
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+        [Tooltip(
+            "The file system for a plugin that opens files: files.wasm of the package, folder Files. Empty: one from a server can bring its own, and publish.mjs of samples/live-game puts it in"
+        )]
+        public WasmFile Files;
+
+        [Tooltip(
+            "The name of the folder that the plugin sees as its own, and nothing beside it. It has to stay the same for all its versions. Small letters, digits and -. Empty: Signed Name, or the name of the file up to its first point"
+        )]
+        public string FolderName = "";
+
+        [Tooltip("How much the plugin may keep in its folder. 0: it has none, and hears that there is no such file")]
+        public int FolderMegabytes = 64;
 #endif
 
         readonly Limits limits = new Limits();
@@ -136,7 +161,7 @@ namespace PocketWasm
         }
         readonly Imports imports;
 #if !WASM_NO_SERVICES
-        // What a program wants of any game, so that one can come from a server later: alone.mjs of the repository makes it ask for nothing else. Without files, for those need a folder of the game.
+        // What a program wants of any game, so that one can come from a server later: alone.mjs of the repository makes it ask for nothing else.
         readonly Services services;
 
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
@@ -147,7 +172,7 @@ namespace PocketWasm
         public readonly WasiHttp Http;
         UnityHttp net;
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
         /// <summary>The connections of the module, to those of <see cref="Servers"/>. They end with the module.</summary>
         public readonly Sockets Sockets = new Sockets();
 #endif
@@ -158,17 +183,85 @@ namespace PocketWasm
             imports = new Imports();
 #if !WASM_NO_SERVICES
             // First, so that functions of the game under the same names take their place.
-            services = new Services { Write = Print };
+            services = new Services
+            {
+                Write = Print,
+#if !WASM_NO_FILES
+                // The plugin may try it in each frame.
+                Refused = why =>
+                {
+                    if (HasLine(why.Length))
+                        Warn(why);
+                },
+#endif
+            };
             services.AddTo(imports);
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http = new WasiHttp(HttpRules, (q, answer) => Net().Send(q, answer));
             Http.AddTo(imports);
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
             Sockets.AddTo(imports);
 #endif
 #endif
         }
+
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+        // For a module that can open files, when it brings a file system or the game has one. On the device they are three files beside the kept modules.
+        void GiveFolder(Module module)
+        {
+            // What nobody closed: a version that did not start.
+            SaveFiles(true);
+            // A name that each device takes, and that is the same with small letters and with large ones.
+            char[] name = (
+                FolderName.Length > 0 ? FolderName
+                : SignedName.Length > 0 ? SignedName
+                : ModuleName.Split('.')[0]
+            ).ToCharArray();
+            for (int i = 0; i < name.Length; i++)
+                if (name[i] >= 'A' && name[i] <= 'Z')
+                    name[i] += (char)32;
+                else if (!(name[i] >= 'a' && name[i] <= 'z' || name[i] >= '0' && name[i] <= '9'))
+                    name[i] = '-';
+            services.Label = "-" + new string(name);
+            services.MaxBytes = (long)FolderMegabytes << 20;
+            services.Folder = null;
+            services.Files = null;
+            bool opens = Make != null;
+            string[] names = module.ImportNames;
+            for (int i = 0; i < names.Length; i += 2)
+                opens |= names[i] == "app" && names[i + 1] == "open";
+            if (!opens || FolderMegabytes <= 0)
+                return;
+            byte[] its = module.Section("files.wasm");
+            if (its == null && Files == null)
+                return;
+            services.Files = its != null ? new Module(its) : Files.Module;
+            services.Folder = Application.persistentDataPath;
+        }
+
+        // What the plugin wrote and did not close is on the disk then. isOver: and nobody has the files any more.
+        void SaveFiles(bool isOver)
+        {
+            try
+            {
+                if (isOver)
+                    services.Close();
+                else
+                    services.Flush();
+            }
+            catch (Exception e)
+            {
+                Warn("what it wrote is not on the disk: " + e.Message);
+            }
+        }
+
+        /// <summary>Deletes all that the plugin of this component keeps, such as for a player who wants a fresh start. It goes on with an empty folder, and what it had open is closed. Gives whether all is gone. Does it not run now? Delete the files yourself: files-shop.0, .1 and .2 in Application.persistentDataPath, for a folder with the name shop.</summary>
+        public bool DeleteFiles()
+        {
+            return services.Delete();
+        }
+#endif
 
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         UnityHttp Net()
@@ -571,6 +664,9 @@ namespace PocketWasm
 #endif
                 isAway = true;
                 Tell(GoesAway);
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+                SaveFiles(false);
+#endif
                 return;
             }
             // Unity says this once at the start too.
@@ -889,10 +985,13 @@ namespace PocketWasm
             catch (InvalidOperationException) { }
             GoOnBegun(ModuleName + " " + why);
 #endif
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+            SaveFiles(true);
+#endif
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Clear();
 #endif
 #if !WASM_NO_URL
@@ -1041,6 +1140,9 @@ namespace PocketWasm
             // The library of its language has said "No such file or directory", also of a file that it wanted to make.
             if (
                 Make == null
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+                && services.Files == null
+#endif
                 && e is WasmTrap { Kind: TrapKind.Exit }
                 && (
                     Array.IndexOf(module.ImportNames, "path_open") >= 0
@@ -1048,7 +1150,7 @@ namespace PocketWasm
                 )
             )
                 Warn(
-                    "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    "did it want a file? It has no file system. settings.md of the package, Files of a program, says how to give it one"
                 );
 #endif
 #endif
@@ -1188,12 +1290,17 @@ namespace PocketWasm
             Module module = next.Module;
             limits.Fuel = Most;
             limits.Bytes = (long)MemoryMegabytes << 20;
+            limits.Depth = Depth;
+            limits.Registers = Registers;
             Store store = NewStore();
 #if !WASM_NO_WASI
             new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif
 #if !WASM_NO_SERVICES
             services.Arguments = new[] { ModuleName };
+#if !WASM_NO_FILES
+            GiveFolder(module);
+#endif
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
             HttpRules.Hosts = Servers;
@@ -1216,7 +1323,7 @@ namespace PocketWasm
                 if (one == "http")
                     Net();
 #endif
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Clear();
             Sockets.Hosts = Servers;
             Sockets.Refused = Refuse;
@@ -1257,7 +1364,7 @@ namespace PocketWasm
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
 #endif
-#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && WASM_SOCKETS && !UNITY_WEBGL
             Sockets.Update();
 #endif
 #if !WASM_NO_URL && (!UNITY_WEBGL || UNITY_EDITOR)
@@ -1510,7 +1617,7 @@ namespace PocketWasm
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
-#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || WASM_SOCKETS && !UNITY_WEBGL)
         void Refuse(string why)
         {
             if (HasLine(why.Length))
@@ -1562,6 +1669,8 @@ namespace PocketWasm
 #endif
             if (message.Contains("Limits.Fuel"))
                 return " At the start and for Begin that is Million Steps For Long Work";
+            if (message == "call stack exhausted")
+                return ". Look for a function that calls itself without an end. If there is none, raise Depth and Registers of the component";
             if (message.Contains("Limits.Bytes"))
                 return ". Limits.Bytes is Memory Megabytes of the component";
             return "";

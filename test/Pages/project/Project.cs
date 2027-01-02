@@ -308,12 +308,15 @@ static class Program
         var ready = new GameObject().AddComponent<Ready>(one =>
         {
             one.Plugin = WasmBehaviour.Create(new GameObject(), Asset("Assets/program.wasm"));
-            one.Files = Asset(files);
+            one.Plugin.Files = Asset(files);
         });
-        for (int i = 0; i < 100 && Debug.Lines.Count == 0; i++)
+        for (int i = 0; i < 1000 && Debug.Lines.Count == 0; i++)
+        {
+            System.Threading.Thread.Sleep(1);
             Scene.Frame();
-        Is("what a game has before anybody knows what comes", Said().Trim(), "start 1");
-        Scene.Send(ready, "OnDestroy");
+        }
+        Is("what a game has before anybody knows what comes", Said().Trim(), "program: start 1");
+        Scene.Send(ready.Plugin, "OnDestroy");
     }
 #endif
 

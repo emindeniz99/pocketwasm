@@ -18,6 +18,8 @@
 | Milliseconds Per Frame | 2 | what the frame function may take of a frame, and all calls with `Begin` together as much again. A call that needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it |
 | Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps For Long Work* counts for all frames together |
 | Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
+| Folder Megabytes | 64 | what the module may keep in [a folder of its own](#files-of-a-program). 0: it has none |
+| Depth, Registers | 8,192 and 131,072 | how deep functions may call each other, and how many values all that run may have together. Behind them stands the error `call stack exhausted`. More costs nothing until a module goes that deep, and counts as memory then |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 | Joins | on | whether the module may [make WebAssembly while it runs](../docs/use.md#a-plugin-that-writes-code). What it makes has the same limits. Set it before the first start |
 
@@ -59,54 +61,36 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins that ask a server by themselves, over `wasi:http` | the converter. At first it may ask [any server](#plugins-that-ask-a-server) |
 | a language that [translates its programs on the phone](../docs/use.md#a-plugin-that-writes-code) | nothing: the component gives it the functions |
-| plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which *Tiny* does not have. Then the converter |
+| plugins with [a connection of their own](../docs/sockets.md), over TCP or UDP | take the tick *Sockets*, which is off at first. Then the converter |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
 ### What your game needs for it
 
-The component *WebAssembly* gives each module what a program wants of any game: the Console, the time, random bytes, and stacks for its tasks. Two things only your C# can give, so write them before the release: a folder for files, and an answer that comes in a later frame.
+Nothing but the component *WebAssembly*, or [the kit for a live game](../docs/live-game.md), which makes it. It gives each module what a program wants of any game:
+
+- **The Console, the time, random bytes, and stacks for its tasks.**
+- **A folder that stays,** for a plugin that opens files. [How much, its name, and when it is written](#files-of-a-program).
+- **A sleep.** The plugin waits and the game goes on, in a call of `Begin`, in the function of each frame, and at the start when *Start Milliseconds Per Frame* is above 0. In any other call a sleep ends at once.
+- **Requests and connections,** to the servers below.
+
+A program with a `main` may wait when your C# begins it:
 
 ```csharp Assets/Ready.cs
-using System.Collections;
-using System.IO;
-using System.Text;
 using UnityEngine;
 using PocketWasm;
 
 public class Ready : MonoBehaviour
 {
 	public WasmBehaviour Plugin;    // with an empty Start Function
-	public WasmFile Files;          // files.wasm of the package
-	Services services;
 
 	void Awake()
 	{
-		string folder = Path.Combine(Application.persistentDataPath, "plugin");
-		Directory.CreateDirectory(folder);
-		services = new Services
-		{
-			Files = Files.Module,
-			Folder = folder,
-			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
-			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Later())),
-		};
-		services.AddTo(Plugin.Imports);
 		// A newer plugin may know functions that this game does not have. It starts all the same, and ends in an error when it calls one.
 		Plugin.Imports.MissingFunctionsTrap = true;
-		// Begin and not Call: only a call over many frames can wait.
+		// Begin and not Call: only a call over many frames can wait. At its end its files are closed.
 		Plugin.Started += b => b.Begin("_start", (call, error) => Services.End(b.Instance.Store));
 	}
-
-	IEnumerator After(float seconds, Pending sleep)
-	{
-		yield return new WaitForSecondsRealtime(seconds);
-		sleep.Done();
-	}
-
-	void OnApplicationPause(bool pauses) { if (pauses) services?.Flush(); }
-
-	void OnDestroy() { services?.Close(); }
 }
 ```
 
@@ -127,7 +111,7 @@ With the tick *Sockets* the same list holds for [connections of a plugin's own](
 
 **Does a module come from strangers? Write a list.** For plugins of your own team leave it as it is: then a later plugin can ask a server that nobody knew on the day of the release. [The kit for a live game](../docs/live-game.md#publish) can also send the list.
 
-**An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components. A plugin can also read [an answer that stays open](../docs/components.md#an-answer-that-stays-open), such as a live table.
+**An empty list that a scene or a prefab saved stays empty,** and the module in it asks nobody: write `*` there. A line that is no server allows nothing, and the Console of the editor names it, and where the list stands when a request is stopped. How long a request may take and how much may wait in memory is in `HttpRules` of the component. How many, and how large, has [no limit at first](../docs/components.md#no-limits-at-first). A plugin can also read [an answer that stays open](../docs/components.md#an-answer-that-stays-open), such as a live table.
 
 This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 151 KB and not 181. A plugin that asks a server then hears that it is denied.
 
@@ -138,7 +122,7 @@ An app stays on phones for years, and many people never update it. A server can 
 - **The name of your server,** in *Url*, and those in *Servers* when you wrote a list. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
 - **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
-- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes the steps, the memory, the download and the servers from its plan. Without the kit read them from a file of your server.
+- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes all of them from its plan. Without the kit read them from a file of your server.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
 - **Speed.** A script engine from a server is interpreted, always. What it makes of a script need not be: a language that [translates its programs on the phone](../docs/use.md#a-plugin-that-writes-code) can come later, and its programs run some 40 times as fast as in an interpreter inside of this one.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.
@@ -202,7 +186,33 @@ A game that makes its modules in C# can take *Unity components* away too, 21 KB.
 
 **The app needs the tick *Files for programs*,** which *Full* and *Tiny* have. No server brings it later. Events of the panel and scripts save without it.
 
-A program for WASI sees one folder of the phone and nothing else of it. It wants two modules beside it. Both can also come from your server:
+### In the component
+
+A module that opens files has a folder of its own, with its ordinary `open`, `fs::write` or `os.WriteFile`. You write no C# for it. What it needs is the file system, `files.wasm`, in one of two places:
+
+- **In the plugin's own file.** `publish.mjs` of [the kit](../docs/live-game.md) puts it there, 10 KB zipped. So an app without `files.wasm` runs it too.
+- **On the field *Files*,** for a module of your project: `files.wasm` of the package, folder `Files`. Then it is in the app, once for all plugins.
+
+With neither the module hears `No such file or directory`, and nothing is written.
+
+**A program for WASI** goes through [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before, also when the app has the tick *WASI*: that part has no files. A component goes through [the converter](../plugins/components/join/README.md).
+
+| Question | Answer |
+|---|---|
+| Whose folder is it? | *Folder Name*. Empty: *Signed Name*, which is the name of the plugin with the kit, or the name of the file up to its first point. So `shop.5.wasm` and `shop.6.wasm` have one folder, and `race.1.wasm` another |
+| Where is it? | in `Application.persistentDataPath`, as three files: `files-shop.0`, `.1` and `.2`. What the module calls `/a/b.txt` is in them, and no name of it reaches the phone |
+| How much? | *Folder Megabytes*, 64. The plan of the kit can say another number. More is an error for the module, "no space left" |
+| When is it on the disk? | when the module closes the file or calls `fsync`, when the app goes to the background, and when the component ends. **When the phone kills the app in the front, or it crashes, what was written since then and not closed is gone.** A file is never half written by that: [what holds when a phone dies](../plugins/files/README.md#on-the-disk) |
+| The disk is full? | the module gets an error, the file of before stays, and the Console says why |
+| Two components with the same module? | the first one has the folder. The other one gets an error for each file, and the Console says it. Give it a *Folder Name* of its own |
+| You go back to an older version? | it finds the files that the newer one wrote. Let a plugin write a new form under a new name, and leave the old file |
+| The player deletes the data of the app | then all of it is gone, as at a first start |
+| How do you delete it? | `plugin.DeleteFiles()` while it runs: it goes on with an empty folder. Else delete the three files. From the server: publish a version that deletes its files |
+| WebGL | the page has to write `config.autoSyncPersistentDataPath = true`, or the files go with the page ([Unity](https://issuetracker.unity.com/issues/18407/webgl-streamwriter-not-triggering-syncfs-when-writing-a-file-to-idbfs)). Nobody has tried it with this package |
+
+### In C#
+
+With `Services` you run a program yourself, and your game reads its files. It wants two modules beside it. Both can also come from your server:
 
 | File | Where it is | What it does |
 |---|---|---|
@@ -246,7 +256,7 @@ public class Scores : MonoBehaviour
 
 [This program in Rust](../samples/files/scores.rs) keeps the best scores that way. The game reads and writes the same files: `services.ReadFile("scores.txt")`, `services.WriteFile("scores.txt", bytes)`.
 
-**`No such file or directory`, also from a program that wants to make a file,** means that it has no folder: it ran in the component *WebAssembly*, which gives no files unless [your C# adds them](#what-your-game-needs-for-it), or `Folder` is empty.
+**`No such file or directory`, also from a program that wants to make a file,** means that it has no file system: nothing stands on *Files* of the component and the module brings none, or `Folder` is empty.
 
 One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 
@@ -258,13 +268,15 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
+**Sockets** has a tick of its own and is in neither: it is no part of WebAssembly, and with 108 KB it is the largest part of all. [A connection of a plugin's own](../docs/sockets.md).
+
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
 <a id="modules-from-a-server"></a>**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES` and `WASM_NO_SOCKETS`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_SOCKETS`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_SOCKETS` for sockets, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
 **Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `PocketWasm`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 

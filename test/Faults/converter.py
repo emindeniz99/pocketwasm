@@ -35,7 +35,7 @@ SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microso
 CONVERTER = test / "ComponentConverter"
 PROGRAMS = {
     "official": ("NET;WASM_CONVERTED;WASM_PROPOSALS", [test / "Components/Program.cs", test / "Components/Host.cs"]),
-    "programs": ("NET;WASM_CONVERTED", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Known", "Programs", "Hurt")]),
+    "programs": ("NET;WASM_CONVERTED;WASM_SOCKETS", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Known", "Programs", "Hurt")]),
     "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs"]),
     "attack": ("NET;WASM_COMPONENTS;WASM_NO_ASYNC", [*(test / "AttackJoin").glob("*.cs"), *(project / "src/PocketWasm.Components").glob("*.cs")]),
 }

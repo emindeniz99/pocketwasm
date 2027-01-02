@@ -103,6 +103,7 @@ static partial class Program
                 // The second server is up as well, and not on the list.
                 Hosts = new[] { home },
                 BytesSent = 16000,
+                BytesReceived = 1000000,
             },
             send
         )
