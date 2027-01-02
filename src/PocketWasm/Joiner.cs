@@ -98,9 +98,8 @@ namespace PocketWasm
                 {
                     // Two callers of one joiner can take turns.
                     c.Spend(caller.Module.Exports.Length * 100L);
-                    known = new Imports(Imports).Add("env", caller);
-                    if (caller.Memory != null)
-                        known.Add("env", "memory", caller.Memory);
+                    // It has a memory, for the module came out of one.
+                    known = new Imports(Imports).Add("env", caller).Add("env", "memory", caller.Memory);
                     if (caller.Items[1].Length > 0)
                         known.Add("env", "table", caller.Items[1][0]);
                     lastCaller = caller;

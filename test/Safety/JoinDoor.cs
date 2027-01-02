@@ -92,6 +92,10 @@ static class JoinDoor
         Given();
 #endif
         Nested();
+        Odd();
+#if !WASM_NO_STACKS
+        Tasks();
+#endif
         Function();
 #if !WASM_NO_SNAPSHOTS
         Saved();
@@ -342,6 +346,118 @@ static class JoinDoor
             );
         }
     }
+
+    // Who calls it, and what else a start function can do.
+    static void Odd()
+    {
+        // A module that exports what it imports, and has no table.
+        var bare = new Instance(
+            new Module(
+                new Build()
+                    .Type("ii", "i")
+                    .Type("i", "i")
+                    .Add(2, "wasm", "join", 0, 0)
+                    .Add(2, "wasm", "leave", 0, 1)
+                    .Add(5, 0, 1)
+                    .Function(0, null, 0x20, 0, 0x20, 1, 0x10, 0)
+                    .Export("direct", 0, 0)
+                    .Export("let", 0, 1)
+                    .Export("join", 0, 2)
+                    .Export("memory", 2, 0)
+                    .Bytes()
+            ),
+            new Joiner().AddTo(new Imports())
+        );
+        check(
+            End(() => bare.Call("direct", 0, 8)) == "Trap" && End(() => bare.Call("let", 1)) == "Trap",
+            "C# joins nothing by the name of a module"
+        );
+        byte[] first = new Build().Add(2, "env", "memory", 2, 0, 1).Add(11, 0, 0x41, 60, 0x0B, 1, 7).Bytes();
+        check(Hand(bare, first) == 1 && bare.Memory[60] == 7, "a module without a table joins one");
+        check(Hand(bare, Plus(1).Bytes()) == -45, "and there is no table for it");
+
+        // One whose start function lets go of it and fails, and one whose start function calls a function of the game that fails.
+        var game = new Imports().Add("game", "fails", ":", c => throw new InvalidOperationException("the game"));
+        Instance one = Make(null, game);
+        long before = one.Store.BytesUsed;
+        check(
+            End(() =>
+                Hand(
+                    one,
+                    new Build()
+                        .Type("i", "i")
+                        .Type()
+                        .Add(2, "env", "leave", 0, 0)
+                        .Function(1, null, 0x41, 1, 0x10, 0, 0x1A, 0x00)
+                        .Add(8, 1)
+                        .Bytes()
+                )
+            ) == "Trap",
+            "a start function that lets go of its module and fails"
+        );
+        string said = "";
+        try
+        {
+            Hand(one, new Build().Type().Add(2, "game", "fails", 0, 0).Function(0, null, 0x10, 0).Add(8, 1).Bytes());
+        }
+        catch (InvalidOperationException e)
+        {
+            said = e.Message;
+        }
+        check(said == "the game", "an exception of the game in a start function: " + said);
+        check(one.Call("leave", 0) == 0 && Hand(one, Plus(4).Bytes()) == 1, "both are gone");
+        one.Call("leave", 1);
+        check(one.Store.BytesUsed - before < 1000, "bytes that they left: " + (one.Store.BytesUsed - before));
+    }
+
+#if !WASM_NO_STACKS
+    // Stacks of joined functions, one that stands in the middle and one that has not begun: both keep their modules.
+    static void Tasks()
+    {
+        var store = new Store(new Limits { Bytes = 4 << 20 });
+        Instance one = Make(store, new Stacks(store).AddTo(new Imports()));
+        // At place 6 what makes a stack of the function at a place, and at 7 what goes on with a stack.
+        Hand(
+            one,
+            new Build()
+                .Type("i", "i")
+                .Type("ii", "i")
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Add(2, "stacks-1", "new", 0, 1)
+                .Add(2, "stacks-1", "resume", 0, 0)
+                .Function(0, null, 0x20, 0, 0x41, 0, 0x10, 0)
+                .Function(0, null, 0x20, 0, 0x10, 1)
+                .Add(9, 0, 0x41, 6, 0x0B, 2, 2, 3)
+                .Bytes()
+        );
+        // Writes its number behind the place where it stands still.
+        Func<int, byte[]> task = at =>
+            new Build()
+                .Type("i", "")
+                .Type()
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Add(2, "env", "memory", 2, 0, 1)
+                .Add(2, "stacks-1", "suspend", 0, 1)
+                .Function(0, null, 0x10, 0, 0x41, 60, 0x41, at, 0x36, 2, 0)
+                .Add(9, 0, 0x41, at, 0x0B, 1, 1)
+                .Bytes();
+        long a = Hand(one, task(4)),
+            b = Hand(one, task(5)),
+            unbegun = one.Call("call", 6, 4),
+            stands = one.Call("call", 6, 5);
+        check(one.Call("call", 7, stands) == 0, "a stack of a joined function stands still");
+        check(one.Call("leave", b) == 1 && one.Call("leave", a) == 2, "stacks keep the modules of their functions");
+        for (int i = 0; i < 20; i++)
+            Hand(one, Plus(i).Bytes());
+        check(one.Call("call", 7, stands) == 1 && one.Memory.ReadInt(60) == 5, "the one goes on with its own code");
+        check(one.Call("leave", 0) == 1, "and its module goes");
+        check(
+            one.Call("call", 7, unbegun) == 0 && one.Call("call", 7, unbegun) == 1 && one.Memory.ReadInt(60) == 4,
+            "the other one begins with its own"
+        );
+        check(one.Call("leave", 0) == 0, "and its module goes too");
+    }
+#endif
 
 #if !WASM_NO_SNAPSHOTS
     // A state has none of the modules that one joined, and its memory may say that they are there.
