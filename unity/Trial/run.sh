@@ -26,7 +26,9 @@ if [ $kind = android ]; then
 else
   : "${DEVICE:?names the device}" "${TEAM:?names the team}"
   # With id=, because the generic destination can sign with a profile that lacks the device.
-  xcodebuild -project "$built/Unity-iPhone.xcodeproj" -scheme Unity-iPhone -configuration Release -destination "id=$DEVICE" -derivedDataPath "$built-build" -allowProvisioningUpdates \
+  # Unity-iPhone.xcodeproj, and from Unity 7 on it has the name of the product, as the scheme has.
+  for xcode in "$built"/*.xcodeproj; do :; done
+  xcodebuild -project "$xcode" -scheme "$(basename "$xcode" .xcodeproj)" -configuration Release -destination "id=$DEVICE" -derivedDataPath "$built-build" -allowProvisioningUpdates \
     CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" build > "$out/xcode.log" || { tail -30 "$out/xcode.log"; exit 1; }
   xcrun devicectl device uninstall app --device "$DEVICE" $app > /dev/null 2>&1 || true
   xcrun devicectl device install app --device "$DEVICE" "$built-build"/Build/Products/Release-iphoneos/*.app > /dev/null
