@@ -242,12 +242,11 @@ async fn main() -> Result<(), Error> {
 ```
 
 - **It stays open while something comes.** `HttpRules.Seconds`, 30 at first, counts until the head is there, and then from one byte to the next. So let your server write a line every 15 seconds, such as `: still here`, and it stays open for hours in each app that is out. If your server cannot do that, set `Seconds = 3600` before the release, or let the plan say `--request-seconds 3600`. A plugin can ask for less, with `between-bytes-timeout`.
-- **It can break off at any time,** and then reading ends with an error: `connection-terminated`, or `connection-read-timeout` when no byte came for so long. So it is when the phone drops the connection of an app in the background. Ask again, and wait longer each time.
+- **It can break off at any time,** and then reading ends with an error: `connection-terminated`, or `connection-read-timeout` when no byte came for so long. So it is after the app was in the background: with a minute away, an iPad and an Android phone gave the error in the second of coming back. Ask again, and wait longer each time.
 - **Drop the body, and the request ends** on the network too. With 0.3 that takes up to 0.2 seconds while nothing comes.
 - **It counts as one of the requests at once** for as long as it is open, when a game limits them.
 - **A plugin that reads too slowly** gets the error `HTTP-response-body-size` when more than `BytesHeld` waits, 32 MB for all bodies together. Unity's network cannot wait for a plugin. One of `HttpClient` does, and nothing is lost there.
 - **A script as text** gets news when your game gives it a function for them: a method of a class with `[Guest]` that returns a `Task<string>`, and your C# reads the answer.
-- **Ask again after the app was in the background.** After a minute away the answer had ended on an iPad and on an Android phone, with an error that the plugin gets in the second of coming back. Nothing hangs.
 - **In a WebGL build** nobody has tried it, and [Unity's page](https://docs.unity.com/en-us/engine/6000.0/manual/platform-specific/webgl/develop/networking) does not say whether the bytes come before the end there. If they do not, an answer that ends comes as a whole, and one that never ends gives nothing.
 
 ## Settings, values and lines for the log
