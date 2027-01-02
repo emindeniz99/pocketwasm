@@ -29,6 +29,7 @@ export const groups = [
     { slug: 'guests', source: 'docs/guests.md', title: 'One class for every guest', about: 'Mark a class of your game with [Guest], and scripts and plugins in eight languages use it.' },
     { slug: 'script-host', source: 'docs/script-host.md', title: 'Scripts in full', about: 'All of ScriptHost: calls, errors, limits, answers that a script waits for, types for your editor, speed.' },
     { slug: 'several-players', source: 'docs/several-players.md', title: 'Several players', about: 'A script sends messages to the other players over the connection that your game has already, with limits.' },
+    { slug: 'sockets', source: 'docs/sockets.md', title: 'Sockets for plugins', about: 'A plugin in Rust that opens a connection over TCP or UDP by itself, and when HTTP is the better way.' },
     { slug: 'languages', source: 'docs/languages.md', title: 'Which language', about: 'Languages for a plugin or a mod, with the size and the time of the same small program in each.' },
     { slug: 'compiled-plugins', source: 'docs/compiled-plugins.md', title: 'Your class in a plugin', about: 'Use a class of your game from Rust, C, C++, Go and Kotlin, and make one plugin for apps of different ages.' },
     { slug: 'rust-plugin', source: 'docs/rust-plugin.md', title: 'A plugin without the game', about: 'Write a plugin in Rust for a game that others make, and play it without Unity.' },

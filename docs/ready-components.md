@@ -44,7 +44,7 @@ The first eleven are tools for chat programs from [Wassette](https://github.com/
 |---|---:|---:|---:|---:|---|
 | `componentized/filesystem/chroot` | 3,113, 634 | 334, 97 | 4.0 | 21 | another component calls it for files |
 | `componentized/static-config/factory` | 39,791, 8,444 | 3,755, 1,110 | 34 | 64 | makes components |
-| `componentized/valkey/client` | 30,877, 5,962 | 3,572, 961 | 37 | 81 | needs sockets of WASI 0.3 |
+| `componentized/valkey/client` | 30,877, 5,962 | 3,572, 961 | 37 | 81 | needs sockets of WASI 0.3 and a server of Valkey. The sockets [are there since 2027-01-02](sockets.md) |
 | `wasmcp/tools-middleware` | 232, 71 | 225, 72 | 2.6 | 9.5 | a part of a server for tools |
 | `wasmcp/method-not-found` | 163, 52 | 161, 53 | 5.5 | 8.6 | the same |
 | `wasmcp/stdio-transport` | 462, 149 | 411, 143 | 4.3 | 9.7 | the same |

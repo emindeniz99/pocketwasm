@@ -88,6 +88,11 @@ namespace Online
     //@ docs/several-players.md: public class BoardScripts
 }
 
+namespace Connected
+{
+    //@ docs/sockets.md: public class Scores
+}
+
 namespace Aged
 {
     [Guest("aged")]

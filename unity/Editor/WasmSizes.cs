@@ -8,7 +8,7 @@ namespace PocketWasm.Editor
         {
             switch (symbol)
             {
-                case "FULL": return isHigh ? 244041 : 251459;
+                case "FULL": return isHigh ? 361583 : 360299;
                 case "TINY": return isHigh ? 176354 : 181202;
                 case "WASM_NO_VALIDATOR": return isHigh ? 13144 : 11867;
                 case "WASM_NO_SIMD": return isHigh ? 13335 : 13190;
@@ -28,6 +28,7 @@ namespace PocketWasm.Editor
                 case "WASM_NO_JOIN": return isHigh ? 6280 : 4212;
                 case "WASM_NO_SERVICES": return isHigh ? 39578 : 42274;
                 case "WASM_NO_FILES": return isHigh ? 12261 : 10730;
+                case "WASM_NO_SOCKETS": return isHigh ? 116623 : 108167;
                 case "WASM_NO_TRACES": return isHigh ? 5405 : 4560;
                 case "WASM_NO_SECOND_SWITCH": return isHigh ? 1060 : 562;
                 case "WASM_NO_BEHAVIOUR": return isHigh ? 55306 : 42486;

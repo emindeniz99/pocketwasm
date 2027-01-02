@@ -65,10 +65,10 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 ## Trust in the team that writes the plugin
 
-Whoever writes a plugin mostly makes the game too, so a limit that only holds back their own code can go. Sockets are an idea to talk over, and the rest is decided:
+Whoever writes a plugin mostly makes the game too, so a limit that only holds back their own code can go. This is decided:
 
 - **Any server:** done on 2027-01-01. [What a plugin may ask](../unity/settings.md#plugins-that-ask-a-server).
-- **Sockets,** as a part that is off at first. An app without it gets them only with an update. They do not work in a browser.
+- **Sockets,** as a part that *Tiny* does not have: done on 2027-01-02, [a connection of a plugin's own](sockets.md). TLS for them, as a plugin, is open, and so are sockets of WASI 0.2.
 - **No limit of steps:** done on 2027-01-01, `WasmBehaviour.NoLimit`. The engine still counts them. Whether a core without that count is faster is not measured.
 
 What stays in any case: a mistake in a plugin does not end the game or write into its memory. That protects the team from itself, and costs little.
