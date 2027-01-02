@@ -27,7 +27,7 @@ DOOR(setting) int doorSetting(int id, int which, int value);
 // What waits: in a call of the program, and in a thread.
 IMPORT("app:services/async-sockets", "[async-lower]ready") u32 readyAside(int id, int what, i64 nanoseconds, int *to);
 IMPORT("app:services/async-sockets", "ready") int readySlow(int id, int what, i64 nanoseconds);
-enum { NOT_NOW = -1, READS_ = 1, WRITES_ = 2, NONE = -52 };
+enum { NOT_NOW = -1, READS_ = 1, WRITES_ = 2, NOT_THERE = -52 };
 static const i64 LONG = 3600000000000, SHORT = 100000000;
 
 #define TYPES "wasi:sockets/types" V
@@ -42,7 +42,7 @@ enum { DENIED, NOT_SUPPORTED, ARGUMENT, MEMORY, TIMEOUT, STATE, NOT_BINDABLE, IN
 static int codeOf(int r) {
 	switch (-r) {
 	case 10013: return DENIED;
-	case -NONE: case 10042: case 10043: case 10044: case 10045: case 10046: case 10047: return NOT_SUPPORTED;
+	case -NOT_THERE: case 10042: case 10043: case 10044: case 10045: case 10046: case 10047: return NOT_SUPPORTED;
 	case 10022: return ARGUMENT;
 	case 10024: case 10055: return MEMORY;
 	case 10060: return TIMEOUT;
@@ -374,7 +374,7 @@ ASYNC(NAMES, "resolve-addresses") u32 resolve(const u8 *name, u32 length) {
 	// .NET takes no name for this machine.
 	int id = length ? doorLookup(name, length) : -10022;
 	over = 1;
-	if (id < 0) { returnNames(1, id == -10013 || id == NONE ? 0 : id == -10022 ? 1 : 5, 0, 0, 0); return DONE; }
+	if (id < 0) { returnNames(1, id == -10013 || id == NOT_THERE ? 0 : id == -10022 ? 1 : 5, 0, 0, 0); return DONE; }
 	Task *t = NEW(Task);
 	t->id = id; t->step = namesStep;
 	return go(t);
