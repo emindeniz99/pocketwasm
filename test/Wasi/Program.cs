@@ -1022,11 +1022,12 @@ static partial class Program
         long a_ = first.Open("a", Create | Reads | Writes);
         first.Write(a_, "x", 5000);
         first.Write(a_, "y", 100);
-        string zeros = new string('\0', 200);
+        // Not new string('\0', n): that holds old memory with the IL2CPP of Unity 7000.0.0b2.
+        string zeros = new string(new char[290]);
         Check(
             first.Read(a_, 100, 0) == zeros.Substring(0, 100)
                 && first.Read(a_, 200, 4900) == zeros.Substring(0, 100) + "x"
-                && first.Read(a_, 201, 100) == "y" + zeros,
+                && first.Read(a_, 201, 100) == "y" + zeros.Substring(0, 200),
             "nothing of a file that went is in the next one"
         );
         first.Write(a_, new string('z', 4000), 0);
@@ -1036,7 +1037,7 @@ static partial class Program
         first["size", a_, 10].ToString();
         first.Write(a_, "end", 300);
         Check(
-            first.Read(a_, 999, 0) == "zzzzzzzzzz" + new string('\0', 290) + "end",
+            first.Read(a_, 999, 0) == "zzzzzzzzzz" + zeros + "end",
             "also when a write is behind the end"
         );
         first.Services.Close();
