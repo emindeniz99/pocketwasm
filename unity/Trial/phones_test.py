@@ -75,8 +75,8 @@ elif name == "openssl": print("subject=UID = X, CN = Apple Development, OU = ABC
 elif name == "xcrun":
     if "--show-sdk-version" in a: print("27.2")
     elif a[:3] == ["devicectl", "list", "devices"]:
-        one = lambda kind, name, udid, state: {"hardwareProperties": {"deviceType": kind, "marketingName": name, "udid": udid}, "deviceProperties": {"osVersionNumber": "27.2.1"}, "connectionProperties": {"pairingState": "paired", "tunnelState": state}}
-        Path(after("--json-output")).write_text(json.dumps({"result": {"devices": [one("iPad", "iPad Pro", "UDID1", "connected"), one("iPhone", "iPhone 14 Pro", "UDID2", "unavailable"), one("appleWatch", "Watch", "UDID3", "connected")]}}))
+        one = lambda kind, name, udid, state, reality="physical": {"hardwareProperties": {"deviceType": kind, "marketingName": name, "udid": udid, "reality": reality}, "deviceProperties": {"osVersionNumber": "27.2.1"}, "connectionProperties": {"pairingState": "paired", "tunnelState": state}}
+        Path(after("--json-output")).write_text(json.dumps({"result": {"devices": [one("iPad", "iPad Pro", "UDID1", "connected"), one("iPhone", "iPhone 14 Pro", "UDID2", "unavailable"), one("appleWatch", "Watch", "UDID3", "connected"), one("iPhone", "iPhone of another project", "SIM9", "disconnected", "simulated")]}}))
     elif a[:3] == ["devicectl", "device", "install"]: install("ipad", a[-1])
     elif a[:3] == ["devicectl", "device", "process"]: start("ipad")
     elif a[:3] == ["devicectl", "device", "copy"]:
@@ -132,6 +132,9 @@ with tempfile.TemporaryDirectory() as folder:
     check("and the devices", "devices: moto g play (Android 14), iPad Pro (iOS 27.2.1), Simulator (iOS 27.2)" in said, said)
     for what, text in (("a newer version", "6000.3.32f1 is out: unity install 6000.3.32f1"), ("a line without Unity", "MISSING  no Unity of 6000.0: "), ("a phone that is locked", 'an Android phone says "unauthorized"'), ("a phone that is not here", "iPhone 14 Pro is known here and not at the cable"), ("a module", "Unity 6000.7.1f1 has no module for Android: unity install-modules --editor-version 6000.7.1f1 -m android"), ("the simulator of an old line", "Unity 2021.3.45f2 makes an app for Intel")):
         check("look says " + what, text in said, said)
+    check("but no simulator of somebody else", "another project" not in said, said)
+    code, said = phones("look", DEVICES="ipad, sim1")
+    check("DEVICES chooses", "devices: iPad Pro (iOS 27.2.1), Simulator (iOS 27.2)\n         not these, for DEVICES names others: moto g play" in said, said)
     check("look does nothing", code == 0 and "Unity -batchmode" not in calls() and "create" not in calls())
 
     code, said = phones("dry", PROJECT=None)

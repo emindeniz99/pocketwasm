@@ -41,7 +41,12 @@ public static class TrialBuild
     {
         PlayerSettings.productName = "WasmTrial";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-        PlayerSettings.SetApplicationIdentifier(named, Name);
+        // APP: for an account of Apple that cannot take this one.
+        string other =
+            named == NamedBuildTarget.iOS && to == "trial-ios"
+                ? System.Environment.GetEnvironmentVariable("APP")
+                : null;
+        PlayerSettings.SetApplicationIdentifier(named, string.IsNullOrEmpty(other) ? Name : other);
         PlayerSettings.SetScriptingBackend(named, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetManagedStrippingLevel(named, ManagedStrippingLevel.High);
 #if UNITY_2022_3_OR_NEWER

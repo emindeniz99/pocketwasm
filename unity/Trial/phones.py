@@ -15,6 +15,7 @@ Words, in any order. Without one of a kind, all of it:
   table     of the reports that are there, also those of an earlier day with the same project
 
 Ends with 1 when something is wrong, is news, or did not run. All of it lies in ~/wasm-trial/phones, or in the folder that PLACE names: some GB for each version and device. Nothing of it may go into git or to others.
+DEVICES: parts of names or ids with a comma between, and only devices that have one of them: DEVICES="iPad,moto" leaves the iPhone of the house in peace. APP: the id of the app on an iPad or iPhone, when the team's account cannot take com.example.wasmtrial.
 TEAM: the team that signs for an iPad or iPhone; without it, the one of the certificate "Apple Development" of this Mac. MINUTES: how long one run may take, 60 without it. UNITIES: a folder with versions of Unity, beside those of Unity Hub. PROJECT: a folder that make.sh wrote on another computer.
 Tried without phones and without Unity: phones_test.py.
 """
@@ -107,8 +108,8 @@ def newest(line):
 def phones(editors):
     """What is at the cable: a list of {kind, name, system, id}."""
     r = []
-    for one in editors:
-        # Unity brings one, so nobody has to install it.
+    for one in sorted(editors, key=lambda e: number(e.name), reverse=True):
+        # Unity brings one, so nobody has to install it. The newest, for an older adb ends the server of a newer one, and with it each connection over the network.
         tools = one / "PlaybackEngines/AndroidPlayer/SDK/platform-tools"
         if not shutil.which("adb") and (tools / "adb").exists():
             os.environ["PATH"] += os.pathsep + str(tools)
@@ -128,7 +129,8 @@ def phones(editors):
             devices = []
     for one in devices:
         hard, soft, link = one.get("hardwareProperties", {}), one.get("deviceProperties", {}), one.get("connectionProperties", {})
-        if hard.get("deviceType") not in ("iPhone", "iPad") or link.get("pairingState") != "paired":
+        # Xcode 27 lists the simulators here too, those of other projects with them.
+        if hard.get("deviceType") not in ("iPhone", "iPad") or hard.get("reality") == "simulated" or link.get("pairingState") != "paired":
             continue
         if link.get("tunnelState") == "unavailable":
             missing.append("%s is known here and not at the cable, or locked" % hard.get("marketingName", "an iPhone or iPad"))
@@ -174,6 +176,9 @@ def look(words):
     kinds = [k for k in KINDS if k in words] or KINDS
     versions = chosen(installed, words)
     devices = [d for d in phones(installed.values()) if d["kind"] in kinds]
+    only = [w.strip().lower() for w in os.environ.get("DEVICES", "").split(",") if w.strip()]
+    left = [d for d in devices if only and not any(w in (d["name"] + " " + d["id"]).lower() for w in only)]
+    devices = [d for d in devices if d not in left]
     if "simulator" in kinds:
         one = simulator()
         devices += [one] if one else []
@@ -202,6 +207,8 @@ def look(words):
         if last and number(last) > number(version):
             print("         %s is out: %s" % (last, install(last)))
     print("devices: " + (", ".join("%s (%s)" % (d["name"], d["system"]) for d in devices) or "none"))
+    if left:
+        print("         not these, for DEVICES names others: " + ", ".join(d["name"] for d in left))
     for one in missing:
         print("MISSING  " + one)
     if any("unity install" in one for one in missing) and not shutil.which("unity"):
@@ -233,7 +240,7 @@ def state(only):
     commit = says("git", "-C", str(ROOT), "log", "-1", "--format=%H").strip()
     changes = says("git", "-C", str(ROOT), "diff", "HEAD") + says("git", "-C", str(ROOT), "status", "--porcelain")
     import zlib
-    return "%s %08x %s" % (commit, zlib.crc32(changes.encode()), only)
+    return ("%s %08x %s %s" % (commit, zlib.crc32(changes.encode()), only, os.environ.get("APP", ""))).strip()
 
 
 def written(file, text=None):

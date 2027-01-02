@@ -3,12 +3,12 @@
 # The last lines are what the report says of the faults in known.txt: a fault of others that is gone, or a new one, is news. ./phones.py does all of it for each Unity and each device that is there.
 # UNITY: the program of the editor, such as /Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity. MINUTES: how long it waits, 60 without it. ONLY_BUILD=1: ends behind the build of Unity.
 # android: SERIAL names the phone, as "adb devices" shows it. Do not run Unity beside it, whose adb cuts the connection.
-# ios: DEVICE and TEAM name the iPad or iPhone and the team that signs, and Xcode has to be signed in.
+# ios: DEVICE and TEAM name the iPad or iPhone and the team that signs, and Xcode has to be signed in. APP is another id for the app than com.example.wasmtrial, here and at the build.
 # simulator: DEVICE names the simulator, which has to be on. It needs no team, and Unity 2022.3 or later on a Mac with a chip of Apple.
 set -euo pipefail
 case "${1:-}" in android|ios|simulator) ;; *) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 [ $# = 3 ] || { echo "run.sh $1 PROJECT OUT" >&2; exit 2; }
-kind=$1; project="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"; app=com.example.wasmtrial; pause="${PAUSE:-10}"; most=$((${MINUTES:-60} * 6)); starts=0
+kind=$1; project="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"; app=com.example.wasmtrial; [ $kind != ios ] || app="${APP:-$app}"; pause="${PAUSE:-10}"; most=$((${MINUTES:-60} * 6)); starts=0
 case $kind in android) built="$project/trial.apk"; method=Android; target=Android ;; ios) built="$project/trial-ios"; method=Ios; target=iOS ;; simulator) built="$project/trial-simulator"; method=Simulator; target=iOS ;; esac
 if [ ! -e "$built" ]; then
   # Without this file Unity takes the project for a new one and adds its usual packages, 47 in place of 9.
@@ -29,8 +29,8 @@ if [ $kind = android ]; then
 else
   : "${DEVICE:?names the device}"; sdk=iphoneos; signs=(CODE_SIGN_STYLE=Automatic "DEVELOPMENT_TEAM=${TEAM:-}" -allowProvisioningUpdates)
   if [ $kind = simulator ]; then sdk=iphonesimulator; signs=(ARCHS=arm64); else : "${TEAM:?names the team}"; fi
-  # The fault no-scene of known.txt: such an app ends at its start, and an hour goes by until somebody knows it.
-  if [ "$(xcrun --sdk $sdk --show-sdk-version | cut -d. -f1)" -ge 27 ] && ! grep -q UIApplicationSceneManifest "$built/Info.plist"; then
+  # The fault no-scene of known.txt: such an app ends at its start, and an hour goes by until somebody knows it. A project of Unity 7 has the file elsewhere and its scene in Swift.
+  if [ "$(xcrun --sdk $sdk --show-sdk-version | cut -d. -f1)" -ge 27 ] && [ -e "$built/Info.plist" ] && ! grep -q UIApplicationSceneManifest "$built/Info.plist"; then
     echo "NO SCENE in $built: with the SDK of iOS 27 its app ends at its start. unity/README.md says how to add one; then start this again" >&2; exit 3
   fi
   # With id=, because the generic destination can sign with a profile that lacks the device.
