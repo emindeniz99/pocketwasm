@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2027-01-02
+
+- [Two requests in one frame: the second one waits](2027-01-02-two-requests-in-one-frame.md)
+
 ## 2027-01-01
 
 - [A stranger tries the website for an evening](2027-01-01-a-stranger-tries-the-website.md)

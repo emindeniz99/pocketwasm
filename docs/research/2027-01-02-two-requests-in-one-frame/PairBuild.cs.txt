@@ -1,0 +1,9 @@
+using UnityEditor; using UnityEditor.Build; using UnityEditor.SceneManagement; using UnityEngine;
+public static class PairBuild {
+  public static void Ios() { PlayerSettings.iOS.targetOSVersionString = "15.0"; PlayerSettings.iOS.appleEnableAutomaticSigning = true; Make(BuildTarget.iOS, NamedBuildTarget.iOS, "pair-ios", "com.example.wasmpair"); }
+  public static void Android() { PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; PlayerSettings.Android.forceInternetPermission = true; Make(BuildTarget.Android, NamedBuildTarget.Android, "pair.apk", "com.example.wasmpair"); }
+  static void Make(BuildTarget t, NamedBuildTarget n, string to, string id) {
+    PlayerSettings.productName = "Pair"; PlayerSettings.SetApplicationIdentifier(n, id); PlayerSettings.SetScriptingBackend(n, ScriptingImplementation.IL2CPP); PlayerSettings.SetManagedStrippingLevel(n, ManagedStrippingLevel.Minimal); PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+    EditorSceneManager.SaveScene(EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single), "Assets/Empty.unity");
+    var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { "Assets/Empty.unity" }, locationPathName = to, target = t, targetGroup = n.ToBuildTargetGroup() });
+    Debug.Log("PAIR BUILD " + r.summary.result); EditorApplication.Exit(r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1); } }
