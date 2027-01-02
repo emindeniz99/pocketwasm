@@ -117,7 +117,7 @@ END
 (func (export "f") (param externref))|
 (import "game" "gift" (func (param i32 i64) (result f64))) (import "game" "gift" (func (param i32 i64) (result f64))) (import "game" "more" (func (param f32 funcref externref)))|game gift il:d, game more fre:
 (import "game" "m" (memory 1)) (import "game" "g" (global i32)) (import "game" "f" (func (result i32)))|game m, game g, game f :i
-(import "app" "log" (func)) (import "http" "x" (func)) (import "wasi" "thread-spawn" (func (param i32) (result i32))) (import "stacks-1" "a" (func)) (import "lower" "b" (func))|app, wasi_snapshot_preview1, stacks-1, lower
+(import "app" "log" (func)) (import "http" "x" (func)) (import "sockets" "open" (func)) (import "wasi" "thread-spawn" (func (param i32) (result i32))) (import "stacks-1" "a" (func)) (import "lower" "b" (func))|app, wasi_snapshot_preview1, stacks-1, lower
 (import "wasi_snapshot_preview1" "fd_write" (func)) (import "a b" "c" (func)) (import "a" "b c" (func)) (import "" "a" (func))|wasi_snapshot_preview1
 (type $s (struct (field i32))) (import "g" "a" (func (param (ref null $s)))) (func (drop (struct.new $s (i32.const 1))))|gc, g a
 (func (param anyref) (result i31ref) (ref.i31 (i32.const 1)))|gc

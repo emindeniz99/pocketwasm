@@ -272,7 +272,7 @@ pub fn asks(wasm: &[u8]) -> Vec<&str> {
 }
 
 /// What an app has to have so that this module starts there as it is, a line for each: words of Module.Parts, and "module name" or "module name il:d" for what the game itself gives, with the type as Imports.Add takes it when it has only plain ones.
-/// A function of "http" that is not there answers so, like one of "app", and a name with a blank in it is left out: the app then says it when it starts the module.
+/// A function of "http" or "sockets" that is not there answers so, like one of "app", and a name with a blank in it is left out: the app then says it when it starts the module.
 pub fn needs(wasm: &[u8]) -> String {
     let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
     let all = PARTS.iter().fold(least, |sum, p| sum | p.1);
@@ -285,7 +285,7 @@ pub fn needs(wasm: &[u8]) -> String {
         let is_function = matches!(i.ty, TypeRef::Func(_) | TypeRef::FuncExact(_));
         functions += is_function as u32;
         let one = match i.module {
-            "app" | "http" => "app".to_string(),
+            "app" | "http" | "sockets" => "app".to_string(),
             "wasi_snapshot_preview1" | "wasi" => "wasi_snapshot_preview1".to_string(),
             m if m == "lower" || m.starts_with("stacks-") => m.to_string(),
             m if m.is_empty() || i.name.is_empty() || m.contains(' ') || i.name.contains(' ') || m.contains('\n') || i.name.contains('\n') => continue,
