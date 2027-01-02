@@ -5,6 +5,7 @@ a line: three
 then: end
 breaks: one
 then: error terminated
+calls that wait: 0 7 7 7 true true
 /endless: tick, and it ends: true
 /quiet: one, then nothing, and it ends: true
 a time between bytes: one, error no byte

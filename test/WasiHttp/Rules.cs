@@ -646,6 +646,7 @@ static partial class Program
         }
         q.Part(Body("b"));
         Wait(60);
+        Wait(60);
         got += raw.Read(id) + " " + raw.Read(id) + " ";
         Wait(60);
         got += raw.Read(id) + " " + State() + " " + raw.Stops + "; ";

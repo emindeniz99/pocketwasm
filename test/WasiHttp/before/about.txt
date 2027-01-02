@@ -1,0 +1,1 @@
+The plugins as they were before an answer came in pieces: commit f700832a. Modules that somebody made with them go on in the app of today, and each.sh looks at that.

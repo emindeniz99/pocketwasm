@@ -15,9 +15,13 @@ static partial class Program
     // Sends the body of this path, each piece as soon as it is there. 0: no such path. 1: the whole body went. 2: it breaks off in the middle. write says whether the other side still listens.
     static int Pieces(string path, Func<byte[], bool> write)
     {
+        bool Text(string text)
+        {
+            return write(Encoding.UTF8.GetBytes(text));
+        }
         bool Line(string text)
         {
-            return write(Encoding.UTF8.GetBytes(text + "\n"));
+            return Text(text + "\n");
         }
         bool Until()
         {
@@ -29,6 +33,18 @@ static partial class Program
             case "/steps":
                 write(new byte[0]);
                 return Until() && Line("one") && Until() && Line("two") && Until() && Line("three") ? 1 : 2;
+            // Server-sent events, for the example in docs/components.md: one that says nothing, one in two pieces, and two in one.
+            case "/":
+                return Line(": hi") && Text("data: Ada 340\n\ndata: Gra") && Text("ce 290\n\ndata:Alan 15\n\n") ? 1 : 2;
+            // Lines that come by themselves, later than the program asks for them.
+            case "/tardy":
+                write(new byte[0]);
+                for (int i = 0; i < 3; i++)
+                {
+                    Thread.Sleep(50);
+                    Line("line " + i);
+                }
+                return 1;
             case "/breaks":
                 Line("one");
                 Until();
@@ -45,6 +61,11 @@ static partial class Program
                     Thread.Sleep(5);
                 Interlocked.Increment(ref ended);
                 return 2;
+            // Longer than systems wait by themselves. For phones, which have such times of their own.
+            case "/minute":
+                Line("one");
+                Thread.Sleep(70000);
+                return Line("two") ? 1 : 2;
             case "/fast":
                 byte[] all = Server("GET", "/large/3000000", null, null, out int _).Body;
                 for (int at = 0; at < all.Length; at += 50000)
@@ -59,7 +80,7 @@ static partial class Program
     // The same without a network, over the pieces of a request.
     static bool FakePieces(string path, WasiRequest q, Action<WasiResponse> answer)
     {
-        if (path != "/steps" && path != "/breaks" && path != "/endless" && path != "/quiet" && path != "/fast")
+        if (Array.IndexOf(new[] { "/steps", "/tardy", "/breaks", "/endless", "/quiet", "/fast" }, path) < 0)
             return false;
         bool isStopped = false;
         q.Stop = () => Volatile.Write(ref isStopped, true);

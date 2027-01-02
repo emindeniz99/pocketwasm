@@ -10,6 +10,8 @@ rust 2> "$out/rust.txt" || { not+=(rust); echo "NOT TRIED rust:"; tail -5 "$out/
 # They were built for the last draft of 0.3.0, whose interfaces are those of 0.3.0.
 three="$(python3 "$here/../ComponentPrograms/prepare.py" 2> /dev/null)/three"
 for one in fields request response; do wasm-tools print "$three/http-$one.wasm" | sed 's/0\.3\.0-rc-2026-03-15/0.3.0/g' | wasm-tools parse - -o "$out/http-$one.wasm"; done; : > "$out/nothing.txt"
+# Plugins that players have already ask for whole answers, and a whole one has a limit.
+sed 's/^too large: .*/too large: error ErrorCode::HttpResponseBodySize/' "$programs/rust/asks.txt" > "$out/asks-before.txt"
 if [ "${1:-}" = js ]; then
   jco="$cache/jco-1.44.0"; [ -d "$jco/node_modules/@bytecodealliance/jco" ] || { mkdir -p "$jco"; echo '{}' > "$jco/package.json"; npm install --prefix "$jco" --silent --no-audit --no-fund @bytecodealliance/jco@1.44.0 @bytecodealliance/componentize-js@0.25.1; }
   "$jco/node_modules/.bin/jco" componentize "$programs/js/asks.js" --wit "$programs/js/wit" -n asks -o "$out/asks-js.wasm" > "$out/js.txt" 2>&1 || { not+=(js); echo "NOT TRIED js:"; tail -5 "$out/js.txt" | cut -c1-300; }

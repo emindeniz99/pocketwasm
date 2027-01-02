@@ -1,5 +1,5 @@
 // Programs that ask over wasi:http, with the plugins of plugins/components and src/PocketWasm/WasiHttp.cs.
-//   wasihttp run real|fake PROGRAM.wasm WANT.txt PLUGIN.wasm...   real: over HttpClient to a server on this machine; fake: the server's answers without a network, some frames later. Ends with 1 when it says something else than WANT.txt.
+//   wasihttp run real|fake|before PROGRAM.wasm WANT.txt PLUGIN.wasm...   real: over HttpClient to a server on this machine; fake: the server's answers without a network, some frames later; before: the same in an app that has no answers in pieces. Ends with 1 when it says something else than WANT.txt.
 //   wasihttp serve      only the server, to compare with other hosts
 //   wasihttp rules      what the rules stop, and calls with any number
 //   wasihttp damage COUNT SEED PROGRAM.wasm PLUGIN.wasm...   the same with changed bytes
@@ -31,19 +31,25 @@ static partial class Program
     }
 
     // files: the program, then the plugins. WASM_CONVERTED: the converter, the file CONVERTER, makes one module of them.
-    static ComponentInstance Start(WasiHttp http, Services services, List<byte[]> files, bool lets, Limits limits)
+    static ComponentInstance Start(
+        WasiHttp http,
+        Services services,
+        List<byte[]> files,
+        bool lets,
+        Limits limits,
+        bool isBefore = false
+    )
     {
         var imports = new ComponentImports { MissingFunctionsTrap = lets };
+        Imports all = http.AddTo(services.AddTo(new Imports()));
+        // What an app answers for a function that it has not.
+        if (isBefore)
+            all.Add("http", "stream", "il:i", c => -52).Add("http", "more", "il:", c => 0);
 #if WASM_CONVERTED
         tool = tool ?? File.ReadAllBytes(Environment.GetEnvironmentVariable("CONVERTER"));
         var converter = new ComponentConverter(tool, files.ToArray());
         while (!converter.Run(1000)) { }
-        return new ComponentInstance(
-            new ComponentModule(converter.Result),
-            imports,
-            http.AddTo(services.AddTo(new Imports())),
-            new Store(limits)
-        );
+        return new ComponentInstance(new ComponentModule(converter.Result), imports, all, new Store(limits));
     }
 
     static byte[] tool;
@@ -51,7 +57,16 @@ static partial class Program
         var plugins = new ComponentFile[files.Count - 1];
         for (int i = 0; i < plugins.Length; i++)
             plugins[i] = new ComponentFile(files[i + 1]);
-        return http.Start(services, new ComponentFile(files[0]), plugins, imports, limits);
+        if (!isBefore)
+            return http.Start(services, new ComponentFile(files[0]), plugins, imports, limits);
+        // As http.Start does it.
+        var store = new Store(limits);
+        var given = new ComponentImports();
+        foreach (string one in new[] { "raw app", "async-raw app", "http http", "async-http http" })
+            given.Add("app:services/" + one.Split(' ')[0], all, one.Split(' ')[1]);
+        foreach (ComponentFile one in plugins)
+            imports.Add(new ComponentInstance(one, given, store));
+        return new ComponentInstance(new ComponentFile(files[0]), imports, store);
     }
 #endif
 
@@ -112,7 +127,9 @@ static partial class Program
         long slowest = 0;
         try
         {
-            ComponentInstance one = Start(http, services, files, false, new Limits { Fuel = 2000000000 });
+            // Who waits takes no steps. A program of pieces that looks again and again in place of it runs out of them.
+            long steps = Path.GetFileName(a[2]).StartsWith("pieces", StringComparison.Ordinal) ? 150000000 : 2000000000;
+            ComponentInstance one = Start(http, services, files, false, new Limits { Fuel = steps }, a[1] == "before");
             // A command, or a component with a function check that gives a text.
             ComponentCall run = one.Has("check")
                 ? one.Begin("check", home, services.Arguments[2])

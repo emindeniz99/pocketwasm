@@ -36,7 +36,9 @@ def commands(kind, program, copy):
     if kind == "components":
         two, three, wanted = [copy / "wasi2http.wasm"], [http / "wasi2.wasm", http / "wasi3.wasm", copy / "http3.wasm"], project / "test/WasiHttp/programs/rust/asks.txt"
         return [[program, "rules"], *([program, "run", "fake", http / ("http-%s.wasm" % one), http / "nothing.txt", *three] for one in ("fields", "request", "response")),
-                [program, "run", "fake", http / "asks2.wasm", wanted, *two], [program, "run", "fake", http / "asks3.wasm", wanted, *three]]
+                [program, "run", "fake", http / "asks2.wasm", wanted, *two], [program, "run", "fake", http / "asks3.wasm", wanted, *three],
+                [program, "run", "fake", http / "pieces2.wasm", wanted.parent / "pieces.txt", *two], [program, "run", "fake", http / "pieces3.wasm", wanted.parent / "pieces.txt", *three],
+                [program, "run", "before", http / "asks2.wasm", http / "asks-before.txt", *two], [program, "run", "before", http / "asks3.wasm", http / "asks-before.txt", *three]]
     return [[program, "hostile", "30"], [program, "numbers", work / "numbers.txt"], [program, "libraries", work / "side-main.wasm", work / "side.wasm", work / "parser.wasm", cache / "languages/tools/grammars/node_modules/tree-sitter-wasms/out"],
             [program, "run", "emscripten", built / "exceptions-env.wasm", words / "exceptions.txt"], [program, "run", "dart", built / "dart-later.wasm", work / "later.txt"]]
 

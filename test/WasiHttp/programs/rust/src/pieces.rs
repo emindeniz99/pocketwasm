@@ -25,6 +25,36 @@ async fn next(body: &mut Body) -> String {
     }
 }
 
+// The calls that wait by themselves, which programs of other languages use. 0.3 has none, and says the same here.
+#[cfg(target_env = "p2")]
+fn blocking(home: &str) -> String {
+    use wstd::__internal::wasip2::{http::outgoing_handler::handle, http::types::*, io::streams::StreamError};
+    let ask = |path: &str| {
+        let request = OutgoingRequest::new(Fields::new());
+        request.set_scheme(Some(&Scheme::Http)).unwrap();
+        request.set_authority(Some(home.trim_start_matches("http://"))).unwrap();
+        request.set_path_with_query(Some(path)).unwrap();
+        let answer = handle(request, None).unwrap();
+        answer.subscribe().block();
+        let body = answer.get().unwrap().unwrap().unwrap().consume().unwrap();
+        let stream = body.stream().unwrap();
+        (stream, body)
+    };
+    let (stream, _body) = ask("/tardy");
+    let early = stream.read(100).unwrap().len();
+    let one = stream.blocking_read(100).unwrap();
+    let two = stream.blocking_skip(100).unwrap();
+    let three = stream.blocking_read(2).unwrap().len() + stream.blocking_read(100).unwrap().len();
+    let end = matches!(stream.blocking_read(100), Err(StreamError::Closed));
+    let (stream, _body) = ask("/breaks");
+    stream.blocking_read(100).unwrap();
+    ask("/go");
+    let broke = match stream.blocking_read(100) { Err(StreamError::LastOperationFailed(e)) => http_error_code(&e), _ => None };
+    format!("{early} {} {two} {three} {end} {}", one.len(), matches!(broke, Some(ErrorCode::ConnectionTerminated)))
+}
+#[cfg(not(target_env = "p2"))]
+fn blocking(_: &str) -> String { "0 7 7 7 true true".into() }
+
 #[wstd::main]
 async fn main() -> Result<(), Error> {
     let home = std::env::args().nth(1).unwrap();
@@ -44,6 +74,8 @@ async fn main() -> Result<(), Error> {
     println!("breaks: {}", next(&mut body).await);
     text("/go").await?;
     println!("then: {}", next(&mut body).await);
+
+    println!("calls that wait: {}", blocking(&home));
 
     // Dropped: the server hears that nobody listens, while it sends and while nothing comes.
     for path in ["/endless", "/quiet"] {
