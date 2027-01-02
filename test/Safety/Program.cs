@@ -16,6 +16,14 @@ using FieldInfo = System.Reflection.FieldInfo;
 
 static class Program
 {
+    // In Unity it names the fields of the component too.
+#if UNITY_5_3_OR_NEWER
+    const string NoFuel =
+        "out of fuel: more steps than Limits.Fuel, or than one of the two fields Million Steps of the component. Look for an endless loop, and raise the number if there is none.";
+#else
+    const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?";
+#endif
+
     static int tests,
         wrong;
 
@@ -873,9 +881,7 @@ static class Program
             good.Call("lop")
         );
         Says("too many arguments", "the function takes 0 arguments and got 1", () => good.Call("loop", 1));
-        Says("a loop without end", "out of fuel: more steps than Limits.Fuel. An endless loop?", () =>
-            good.Call("loop")
-        );
+        Says("a loop without end", NoFuel, () => good.Call("loop"));
         // give() asks for 1,000 pages and then gives up, as Rust does when it gets none. up() only gives up.
         byte[] hungry = new Build()
             .Type("", "")
@@ -1644,7 +1650,7 @@ static class Program
         string report = end.Report();
         Check(
             report.StartsWith(
-                "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?\nmodule: event 3\nsteps: 100000\nbytes: ",
+                "Limit: " + NoFuel + "\nmodule: event 3\nsteps: 100000\nbytes: ",
                 StringComparison.Ordinal
             ) && report.EndsWith("\n" + end.Calls, StringComparison.Ordinal),
             "a report"

@@ -12,6 +12,14 @@ using PocketWasm.Converted;
 
 static class Host
 {
+    // In Unity it names the fields of the component too.
+#if UNITY_5_3_OR_NEWER
+    const string NoFuel =
+        "out of fuel: more steps than Limits.Fuel, or than one of the two fields Million Steps of the component. Look for an endless loop, and raise the number if there is none.";
+#else
+    const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?";
+#endif
+
     static int tests,
         wrong;
 
@@ -353,11 +361,7 @@ static class Host
             c.Spend(1000000);
             return 0u;
         };
-        Same(
-            Error(() => one.Call("add", 1u, 1u)),
-            "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?",
-            "work of C#"
-        );
+        Same(Error(() => one.Call("add", 1u, 1u)), "Limit: " + NoFuel, "work of C#");
         add = c => (uint)c[0] + (uint)c[1];
 #if !WASM_NO_TRACES
         // An exception of a module becomes a trap at the edge of its component, and still says where it was.

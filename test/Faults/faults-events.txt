@@ -117,8 +117,13 @@ samples/live-game/LivePlugins.cs
 
 limits: the steps of the plan do not count
 samples/live-game/LivePlugins.cs
-< one.Line.millionSteps > 0
+< one.Line.millionSteps != 0
 > one.Line.millionSteps > 99
+
+limits: no limit of steps in the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.millionStepsForLongWork != 0
+> one.Line.millionStepsForLongWork > 0
 
 limits: the plan does not say how large a file may be
 samples/live-game/LivePlugins.cs

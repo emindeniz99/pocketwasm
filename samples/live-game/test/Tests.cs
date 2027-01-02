@@ -257,7 +257,7 @@ static class Tests
         );
     }
 
-    // The app says 4 MB and 5 million steps, and the plan of a later day may say something else.
+    // The app says 4 MB, and 5 million steps for a call. A start has 500 million. The plan of a later day may say something else.
     static void Limits()
     {
         foreach (
@@ -267,14 +267,22 @@ static class Tests
                 ("large", "--megabytes 5", "100"),
                 ("large", "--megabytes 8", "6"),
                 ("large", "--megabytes 8 --million-steps 0.001", "6"),
-                ("busy", "", "100"),
-                ("busy", "--megabytes 64", "100"),
-                ("busy", "--million-steps 20", "9"),
-                ("busy", "--million-steps 5.5", "100"),
+                ("busy", "", "9"),
+                ("busy", "--million-steps-for-long-work 20", "9"),
+                ("busy", "--million-steps-for-long-work 5.5", "100"),
+                ("busy", "--million-steps-for-long-work no-limit", "9"),
+                ("busy", "--million-steps 0.001", "9"),
+                // 10: the price of the game, for the call was stopped.
+                ("thinks", "", "10"),
+                ("thinks", "--megabytes 64", "10"),
+                ("thinks", "--million-steps 20", "11"),
+                ("thinks", "--million-steps 5.5", "10"),
+                ("thinks", "--million-steps no-limit", "11"),
+                ("thinks", "--million-steps-for-long-work no-limit", "10"),
                 ("light", "", "7"),
-                ("light", "--megabytes 0 --million-steps 0", "7"),
+                ("light", "--megabytes 0 --million-steps 0 --million-steps-for-long-work 0", "7"),
                 ("light", "--megabytes 1", "100"),
-                ("light", "--million-steps 0.5", "100"),
+                ("light", "--million-steps-for-long-work 0.5", "100"),
                 ("light", "--download-megabytes 0.00001", "100"),
                 ("light", "--download-megabytes 1", "7"),
             }
@@ -305,6 +313,12 @@ static class Tests
         );
         Publish("shop --million-steps 0 --download-megabytes 0 --timeout-seconds 0");
         Is(
+            "no limit",
+            Publish("shop --million-steps no-limit --million-steps-for-long-work 900"),
+            "shop 2: 1 percent, with 3 MB and no limit of steps and 900 million steps for long work, shop 1: 1 percent, with 6 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        Publish("shop --million-steps 0 --million-steps-for-long-work 0");
+        Is(
             "that of a version",
             Publish("shop 1 --million-steps 9"),
             "shop 2: 1 percent, with 3 MB, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
@@ -323,6 +337,8 @@ static class Tests
                 "--megabytes=-1",
                 "--million-steps=-1",
                 "--million-steps many",
+                "--megabytes no-limit",
+                "--million-steps-for-long-work=-1",
                 "--download-megabytes=-1",
                 "--timeout-seconds 1.5",
             }
@@ -349,8 +365,16 @@ static class Tests
             Is("publish says " + more, New(1, "good", "--percent 100 " + more), "shop 1: 100 percent" + said);
             Start();
             WasmBehaviour plugin = Scene.All.OfType<WasmBehaviour>().Last();
-            Is("who may be asked with " + more, string.Join(" ", plugin.HttpRules.Hosts), hosts);
+            Is(
+                "who may be asked with " + more,
+                plugin.HttpRules.Hosts.Length + " " + string.Join(" ", plugin.HttpRules.Hosts),
+                hosts.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length + " " + hosts
+            );
         }
+        Fresh();
+        New(1, "good", "--percent 100 --million-steps-for-long-work no-limit");
+        Start();
+        Is("no limit for a start", Scene.All.OfType<WasmBehaviour>().Last().MillionStepsForLongWork, -1);
         foreach (string no in new[] { "api.example.com/a", "*.example.com", "ftp://a.example", "," })
             Is(no, Publish("shop --servers " + no).Contains("has names with blanks"), true);
         // Of the last download: that of the plan has 10.
@@ -559,7 +583,10 @@ static class Tests
             {
                 ("traps", "could not call start: Trap: unreachable"),
                 ("later", "could not call frame, which is not called any more: Trap: unreachable"),
-                ("forever", "could not call start: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"),
+                (
+                    "forever",
+                    "could not call start: Limit: out of fuel: more steps than Limits.Fuel, or than one of the two fields Million Steps of the component. Look for an endless loop, and raise the number if there is none."
+                ),
                 ("memory", "could not call start: Trap: unreachable, after Limits.Bytes allowed no more memory"),
                 ("wants", "could not start it: Unlinkable: unknown import: game.gift."),
             }

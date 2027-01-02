@@ -36,8 +36,9 @@ namespace LiveGame
         public int percent = 100;
         public bool off;
 
-        /// <summary>The limits for this version, in place of <c>MillionSteps</c>, <c>MemoryMegabytes</c>, <c>MaxDownloadMegabytes</c> and <c>TimeoutSeconds</c> of your Prepare. 0: as Prepare says. Who can write the plan can raise them.</summary>
+        /// <summary>The limits for this version, in place of <c>MillionSteps</c>, <c>MillionStepsForLongWork</c>, <c>MemoryMegabytes</c>, <c>MaxDownloadMegabytes</c> and <c>TimeoutSeconds</c> of your Prepare. 0: as Prepare says. Steps below 0: no limit. Who can write the plan can raise them.</summary>
         public float millionSteps,
+            millionStepsForLongWork,
             downloadMegabytes;
         public int megabytes,
             timeoutSeconds;

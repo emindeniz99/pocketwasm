@@ -29,6 +29,8 @@ wasm-tools parse -o "$out/modules/threads.wasm" - <<< '(module (memory 1 1 share
 # Six megabytes, and some 6 million steps at the start.
 wasm-tools parse -o "$out/modules/large.wasm" - <<< '(module (memory 96) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
 shop busy 9 "(local i32) (loop (br_if 0 (i32.lt_s (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 3000000))))" ""
+# As much in each price.
+wasm-tools parse -o "$out/modules/thinks.wasm" - <<< '(module (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) (local i32) (loop (br_if 0 (i32.lt_s (local.tee 1 (i32.add (local.get 1) (i32.const 1))) (i32.const 3000000)))) i32.const 11))'
 # Less than the app allows: two megabytes and some 2 million steps.
 wasm-tools parse -o "$out/modules/light.wasm" - <<< '(module (memory 32) (func (export "start") (local i32) (loop (br_if 0 (i32.lt_s (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 600000))))) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 7))'
 # One that breaks when the app goes to the background, and one with a last word.

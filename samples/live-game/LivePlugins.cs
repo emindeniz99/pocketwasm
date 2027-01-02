@@ -209,8 +209,10 @@ namespace LiveGame
             one.Calls = null;
             one.Prepare(plugin);
             // The plugin is newer than this app, and so may be what it needs.
-            if (one.Line.millionSteps > 0)
+            if (one.Line.millionSteps != 0)
                 plugin.MillionSteps = one.Line.millionSteps;
+            if (one.Line.millionStepsForLongWork != 0)
+                plugin.MillionStepsForLongWork = one.Line.millionStepsForLongWork;
             if (one.Line.megabytes > 0)
                 plugin.MemoryMegabytes = one.Line.megabytes;
             if (one.Line.downloadMegabytes > 0)

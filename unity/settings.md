@@ -13,13 +13,20 @@
 
 | Field | At first | What it limits |
 |---|---:|---|
-| Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
+| Million Steps | 20 | each `Call`, and all that your C# calls in the module itself. Also one call of the frame function, in all its frames together |
+| Million Steps For Long Work | 500 | the start, what your C# does in `Started`, such as to read scripts, and each call with `Begin`, in all its frames together |
 | Milliseconds Per Frame | 2 | what the frame function may take of a frame, and all calls with `Begin` together as much again. A call that needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it |
-| Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
+| Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps For Long Work* counts for all frames together |
 | Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 
-**Set them much lower for a small plugin**, as [your first plugin](first-plugin.md) does: at first an endless loop holds the game up for a second. A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
+**An endless loop holds the game until its steps are over,** if it is in a `Call`: 20 million are 0.15 to 0.3 seconds on a cheap phone. At the start 500 million are 4 to 7 seconds there. [What calls need, and how it was counted](../docs/research/2027-01-01-how-many-steps-a-call-needs.md). For a small plugin set both much lower, as [your first plugin](first-plugin.md) does with the first.
+
+**No limit:** -1, in C# `WasmBehaviour.NoLimit`. Then nothing ends a loop that has no end: the game stands still until somebody closes it, and so does the editor. 0 is an error at once.
+
+**The error says "out of fuel".** Look for the endless loop first; the lines below it name the functions. If there is none, raise the field. A scene that was saved when *Million Steps* was 500 for everything keeps the 500: write 20 there.
+
+ A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
 module that reaches a limit ends in an error, and the game goes on.
 
 ## What is in the game
@@ -126,7 +133,7 @@ An app stays on phones for years, and many people never update it. A server can 
 - **The name of your server,** in *Url*, and those in *Servers* when you wrote a list. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
 - **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
-- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes *Million Steps* and *Memory Megabytes* from its plan. Without the kit read them from a file of your server.
+- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes the steps, the memory, the download and the servers from its plan. Without the kit read them from a file of your server.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
 - **Speed.** A script engine from a server is interpreted, always.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.

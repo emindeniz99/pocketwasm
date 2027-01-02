@@ -282,7 +282,7 @@ static class Program
         foreach (
             (string what, Action<WasmBehaviour> set) in new (string, Action<WasmBehaviour>)[]
             {
-                ("Million Steps 0", b => b.MillionSteps = 0),
+                ("Million Steps 0", b => b.MillionSteps = b.MillionStepsForLongWork = 0),
                 ("Milliseconds Per Frame 0", b => b.MillisecondsPerFrame = 0),
                 ("Milliseconds Per Frame -1", b => b.MillisecondsPerFrame = -1),
                 ("Megabytes 0", b => b.MemoryMegabytes = 0),

@@ -99,7 +99,7 @@ component still ends in an error at its limit. For a call of your own that takes
 b.Begin("solve", (call, error) => { if (error == null) Debug.Log(call.Result); }, 42);
 ```
 
-The component runs it in each frame for *Milliseconds Per Frame*, 2 at first, up to *Million Steps* in all. The function gets the result once, or the error, which the Console has too. When a window has begun the call and closes, the call goes on; look in your function whether the window is still there. When the component itself goes, the function gets an error.
+The component runs it in each frame for *Milliseconds Per Frame*, 2 at first, up to *Million Steps For Long Work* in all. The function gets the result once, or the error, which the Console has too. When a window has begun the call and closes, the call goes on; look in your function whether the window is still there. When the component itself goes, the function gets an error.
 
 Do not run a call in a coroutine: Unity ends the coroutine with its object, and then the call stands in the middle of the module for good, so nothing else gets in. After five seconds of that the Console says so, in the editor and in development builds.
 
