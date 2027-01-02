@@ -31,6 +31,7 @@ Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what i
 - Merge with a merge commit. Never squash, never rebase what is pushed, and never push to `main` by force: the single commits are the record.
 - A number in a document says how it was measured. For size and speed only IL2CPP counts.
 - Reports go to `docs/research/YYYY-MM-DD-<slug>.md`. Changed a decision? Change [docs/decisions.md](docs/decisions.md) first. Changed what users see? [CHANGELOG.md](CHANGELOG.md).
+- A fault in software of others goes into [docs/faults-of-others.md](docs/faults-of-others.md): what it is, the smallest example, and the text of the report, sent or not. Only the maintainer sends one. A fault that endangers people who use that software stays out of this public repository: tell the maintainer.
 - Code taken from others keeps its notice in the file and gets a line in `THIRD-PARTY-NOTICES.md`.
 - No secrets, no names of people, no paths or names of your machine in files or messages.
 - Do not publish: no release, no package, no tag. The maintainer does.

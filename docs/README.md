@@ -86,6 +86,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 | to know what the stores allow | [The rules of the stores](app-stores.md) |
 | to know whether it is safe enough for a product | [A day for security](security-check.md) |
 | to know what comes next | [Roadmap](roadmap.md) |
+| to know which faults we found in the software of others | [Faults of others](faults-of-others.md) |
 | to know what is decided and why, and how the code works | [Decisions](decisions.md), [how it works](how-it-works.md), [all that was measured and tried](research/README.md) |
 
 ## Two parts that are off at first
