@@ -88,7 +88,7 @@ namespace WasmTrial
             string all =
                 language.Call("rounds")
                 - rounds
-                + " new programs in as many frames and 200 more, "
+                + " new programs, one in each frame but for the last 200, "
                 + language.Call("wrong")
                 + " wrong, "
                 + (store.BytesUsed - had)
