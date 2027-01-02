@@ -47,6 +47,7 @@ for (const f of ['state.d.ts', 'state.d.lua']) fs.copyFileSync(at(f), path.join(
 
 const engines = path.join(root, 'plugins/guests/engines')
 for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines, f), path.join(out, 'engines', f))
+fs.copyFileSync(path.join(root, 'tools/typescript/typescript.wasm'), path.join(out, 'engines/typescript.wasm'))
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
 const samples = { ...demo(), games: await games() }
 if (values.game) {
@@ -57,7 +58,7 @@ fs.mkdirSync(path.join(out, 'game'), { recursive: true }); fs.copyFileSync(path.
 // What the pages have from the samples. site/build.mjs gives it to Astro.
 fs.writeFileSync(path.join(out, 'samples.json'), JSON.stringify(samples))
 const program = () => { if (!values.engine) return engine(path.join(here, 'engine'), out, values.aot); fs.cpSync(path.resolve(values.engine, '_framework'), path.join(out, '_framework'), { recursive: true }); return JSON.parse(text(values.engine, 'licences.json')) }
-try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, program(), [['the script engines', text(engines, 'LICENSES.md')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
+try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, program(), [['the script engines', text(engines, 'LICENSES.md')], ['typescript.wasm, which takes the types out of a script', text(root, 'tools/typescript/LICENSES.txt')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
 catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })

@@ -10,11 +10,11 @@ import { cloud, files, hills, logo } from './src/art.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright'), address = process.argv[2], out = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public/pictures'), folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures.')), words = JSON.parse(fs.readFileSync(path.join(out, '../../src/words.json'), 'utf8'))
 const readme = path.join(out, '../../../docs/pictures'), avif = (name, to = out) => execFileSync('avifenc', ['-y', '444', '-d', '10', '-q', '60', '-s', '4', '--ignore-icc', '--cicp', '1/13/1', path.join(folder, name + '.png'), path.join(to, name + '.avif')], { stdio: 'ignore' })
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), plain = html => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 {
-  const page = await browser.newPage({ viewport: { width: 270, height: 480 }, deviceScaleFactor: 2 }), script = words.top.parts.map(part => plain(part.html)).join(''); await page.goto(address + 'events/game/index.html'); await page.evaluate(() => window.game.ready); await page.waitForTimeout(1500)
+  const page = await browser.newPage({ viewport: { width: 270, height: 480 }, deviceScaleFactor: 2 }), script = words.top.sent.replace('UNDER', 1000); await page.goto(address + 'events/game/index.html'); await page.evaluate(() => window.game.ready); await page.waitForTimeout(1500)
   for (let price = 30; price <= 120; price += 10) {
-    const answer = await page.evaluate(code => window.game.ask({ do: 'script', name: '', code }), script.replace('? 60', '? ' + price)); if (!answer.ok) throw new Error(answer.text)
+    const answer = await page.evaluate(code => window.game.ask({ do: 'script', name: '', code }), script.replace('LOW', price)); if (!answer.ok) throw new Error(answer.text)
     await page.waitForTimeout(2200); await page.screenshot({ path: path.join(folder, `price-${price}.png`), clip: { x: 59, y: 317, width: 151, height: 52 } }); avif(`price-${price}`)
     if (price === 60) { await page.screenshot({ path: path.join(folder, 'offer.png') }); avif('offer') }
   }

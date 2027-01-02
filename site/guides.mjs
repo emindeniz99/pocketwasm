@@ -11,7 +11,7 @@ export const groups = [
   { label: 'Begin', guides: [
     { slug: 'start', source: 'docs/README.md', title: 'What it costs, and all pages', about: 'What PocketWasm adds to a game, how fast it is, what is still a risk, and which page says what.' },
     { slug: 'unity', source: 'unity/README.md', title: 'Install in Unity', about: 'Put the package into a Unity project with one command, and run the samples.' },
-    { slug: 'first-script', source: 'unity/first-script.md', title: 'Your first script', about: 'A script in JavaScript, Lua or Python uses a class of your Unity game. No compiler, six steps.' },
+    { slug: 'first-script', source: 'unity/first-script.md', title: 'Your first script', about: 'A script in TypeScript uses a class of your Unity game. No compiler, seven steps. Then the same in JavaScript, Lua and Python.' },
     { slug: 'first-plugin', source: 'unity/first-plugin.md', title: 'Your first plugin', about: 'A plugin in C or Rust that counts coins and calls your Unity game, and what to do when something is wrong.' },
     { slug: 'net', source: 'docs/net.md', title: 'In a .NET program', about: 'From an empty folder to a .NET program or server that runs plugins.' },
     { slug: 'run', source: 'tools/run/README.md', title: 'Try a file in the terminal', about: 'One command says what is in a plugin or a script, calls a function and tells what happened.' },
@@ -25,11 +25,11 @@ export const groups = [
     { slug: 'your-server', source: 'tools/scripts/docs/your-server.md', title: 'What your server has to do', about: 'A player owns the phone: what your server has to check before it believes a reward.' },
   ] },
   { label: 'Scripts and plugins', guides: [
-    { slug: 'scripts', source: 'docs/scripts.md', title: 'Scripts as text', about: 'Run JavaScript, Lua and Python as text, with objects of your game, in C#.' },
+    { slug: 'scripts', source: 'docs/scripts.md', title: 'Scripts as text', about: 'Run TypeScript, JavaScript, Lua and Python as text, with objects of your game, in C#.' },
     { slug: 'guests', source: 'docs/guests.md', title: 'One class for every guest', about: 'Mark a class of your game with [Guest], and scripts and plugins in eight languages use it.' },
     { slug: 'script-host', source: 'docs/script-host.md', title: 'Scripts in full', about: 'All of ScriptHost: calls, errors, limits, answers that a script waits for, types for your editor, speed.' },
     { slug: 'several-players', source: 'docs/several-players.md', title: 'Several players', about: 'A script sends messages to the other players over the connection that your game has already, with limits.' },
-    { slug: 'languages', source: 'docs/languages.md', title: 'Which language', about: 'Languages for a plugin or a mod, with the size and the time of the same small program in each.' },
+    { slug: 'languages', source: 'docs/languages.md', title: 'Your language', about: 'The same rule in ten languages, what each adds to a download, and the guide for each.' },
     { slug: 'compiled-plugins', source: 'docs/compiled-plugins.md', title: 'Your class in a plugin', about: 'Use a class of your game from Rust, C, C++, Go and Kotlin, and make one plugin for apps of different ages.' },
     { slug: 'rust-plugin', source: 'docs/rust-plugin.md', title: 'A plugin without the game', about: 'Write a plugin in Rust for a game that others make, and play it without Unity.' },
     { slug: 'lua', source: 'docs/lua.md', title: 'From MoonSharp or xLua', about: 'Lua engines for Unity compared: what you win here, what you lose, and when to take another one.' },

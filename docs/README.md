@@ -1,8 +1,13 @@
 # What it costs, and all pages
 
-A module is a program in WebAssembly and ends in `.wasm`. Compilers of Rust, C, TypeScript, Kotlin and other languages make it, and it is the same file for every phone and computer. Something in the game has to run it: an engine. This is one, in plain C#, for Unity and .NET. These pages call the file a module, or a plugin.
+PocketWasm runs small scripts inside your Unity game, and your server can send new ones to the game that players already have. There are two ways to write an event or a rule:
 
-It is C# that Unity compiles with your game, so there is nothing to build for each platform. An app from the App Store may not make machine code while it runs, and this engine never does.
+- **If you write code:** write a script as text, in TypeScript or another language, and your server sends it. [Your first script](../unity/first-script.md)
+- **If you plan events:** fill in the forms of the event panel, a page in your browser, and it makes the file for your server. [From an idea to a phone](../tools/scripts/docs/idea-to-phone.md)
+
+**What runs them** is an engine for WebAssembly, in plain C# that Unity compiles with your game, so there is nothing to build for each platform. An app from the App Store may not make machine code while it runs, and this engine never does.
+
+**A plugin** is the other thing that it runs: a file that ends in `.wasm`, which compilers of Rust, C#, C, Kotlin and [other languages](languages.md) make. It is the same file for every phone and computer. These pages also call it a module.
 
 ## What it costs
 
@@ -42,7 +47,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 | You want | Read |
 |---|---|
 | in Unity, in the latest version of each line, 2021.3, 2022.3, 6000.0 and later: the package, one command | [Install](../unity/README.md#install) |
-| in Unity: rules as text in JavaScript or Lua, no compiler | [Your first script](../unity/first-script.md) |
+| in Unity: rules as text in TypeScript, JavaScript or Lua, no compiler | [Your first script](../unity/first-script.md) |
 | in Unity: a whole game as a script, which you change while it plays | [Games made of scripts](../unity/script-games.md) |
 | in Unity: new windows from your server after the release | [Windows from a server](../unity/windows.md) |
 | in Unity: a plugin in C or Rust | [Your first plugin](../unity/first-plugin.md) |
@@ -56,7 +61,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 | **your code in the game** | |
 | scripts as text, also from players | [Scripts as text](scripts.md), [scripts in full](script-host.md) |
 | scripts that send messages to other players | [A game with several players](several-players.md) |
-| the right language for plugins | [Which language](languages.md) |
+| the same rule in each language, and what each adds | [Your language](languages.md) |
 | to write a plugin in Rust for a game that others make | [A plugin without the game](rust-plugin.md) |
 | to run a whole program with a `main` | [In .NET](net.md#a-program-with-a-main), [in Unity](../unity/README.md#use), [with files](../unity/settings.md#files-of-a-program) |
 | SQLite, HarfBuzz, Rapier in 2D and others, ready from npm | [Ready programs](ready-programs.md) |
@@ -84,7 +89,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 
 ## Two parts that are off at first
 
-- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](guests.md). The define `WASM_GUESTS` adds 24 KB for plugins, 36 for scripts or 58 for both, and nothing to other games.
+- **One class for every guest:** plugins in Rust, C, C++, C#, Go and Kotlin, and scripts in TypeScript, JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](guests.md). The define `WASM_GUESTS` adds 24 KB for plugins, 36 for scripts or 58 for both, and nothing to other games.
 - **Components** take texts, lists and records: [docs/components.md](components.md). [Publish one](publish-component.md) as an ordinary module with one command. [35 that others published](ready-components.md) run. The define `WASM_COMPONENTS` adds 72 to 104 KB to a game that has the define, and nothing to others.
 
 **Tools for your computer:** [tools/to-csharp](../tools/to-csharp/README.md) makes C# of a module that you know when you build the game. Script engines are always interpreted: whoever needs Lua in each frame at full speed is better off with [the fork of MoonSharp or xLua-NG](lua.md). [tools/started](../tools/started/README.md) does the start of a script engine ahead. [tools/lower](../tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app. [tools/scripts](../tools/scripts/README.md) makes modules of TypeScript.
