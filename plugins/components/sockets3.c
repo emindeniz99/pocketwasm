@@ -79,6 +79,8 @@ IMPORT(MINE, "[resource-new]tcp-socket") int newTcp(Socket *s);
 IMPORT(MINE, "[resource-drop]tcp-socket") void dropTcp(int handle);
 IMPORT(MINE, "[resource-new]udp-socket") int newUdp(Socket *s);
 
+static void shut(Socket *s) { if (s->id) doorClose(s->id); s->id = 0; s->state = CLOSED; }
+
 // Whether the program let go of the stream of a socket that listens. Writing nothing, and taking that back, says it at once.
 IMPORT(MINE, "[async-lower][stream-write-0]" TCP "listen") int putGuestAside(u32 stream, void *from, u32 count);
 IMPORT(MINE, "[stream-cancel-write-0]" TCP "listen") int takeGuestBack(u32 stream);
@@ -91,6 +93,9 @@ static int isLeft(Socket *s) {
 	return 1;
 }
 
+// A socket that listens is over as soon as the program has neither its handle nor its stream. Its thread sees that a tenth of a second later, so whoever could notice looks before.
+static void sweep(void) { for (Socket *s = all; s; s = s->next) if (s->state == LISTENING && s->users == 1 && isLeft(s)) shut(s); }
+
 static u32 lengthOf(Socket *s) { return s->six ? 22 : 6; }
 static Socket *newSocket(int id, int isUdp, int six, int state) {
 	Socket *s = NEW(Socket);
@@ -99,7 +104,6 @@ static Socket *newSocket(int id, int isUdp, int six, int state) {
 	s->next = all; all = s;
 	return s;
 }
-static void shut(Socket *s) { if (s->id) doorClose(s->id); s->id = 0; s->state = CLOSED; }
 static void letGoOf(Socket *s) {
 	if (--s->users) return;
 	shut(s);
@@ -182,10 +186,9 @@ T_(UDP "get-address-family") int udpFamily(Socket *s) { return s->six; }
 
 static int bindTo(Socket *s, const Address *a) {
 	// On Linux .NET lets two sockets of TCP have one place as long as none listens, because the system shall not keep a place for some minutes after its last connection.
-	for (Socket *o = all; portOf(a) && o; o = o->next) {
-		if (o->state == LISTENING && o->users == 1 && isLeft(o)) shut(o);
+	sweep();
+	for (Socket *o = all; portOf(a) && o; o = o->next)
 		if (o->isNamed && o->id && o->isUdp == s->isUdp && o->six == s->six && portOf(&o->own) == portOf(a) && (isNobody(s, a) || isNobody(o, &o->own) || sameBytes(o->own.at, a->at, 18))) return -10048;
-	}
 	int r = doorBind(s->id, a, lengthOf(s));
 	if (r < 0) return r;
 	s->isNamed = 1; s->state = BOUND;
@@ -254,6 +257,7 @@ static int connectStep(Task *t) {
 	if (s->state != CONNECTING) {
 		if (s->state != FREE && s->state != BOUND) { returnConnect(1, STATE, 0, 0, 0); return 1; }
 		if (!t->length || isNobody(s, &t->to) || !portOf(&t->to)) { returnConnect(1, ARGUMENT, 0, 0, 0); return 1; }
+		sweep();
 		s->state = CONNECTING;
 		r = doorConnect(s->id, &t->to, lengthOf(s));
 		if (r == NOT_NOW) { t->what = WRITES_; return 0; }
@@ -467,7 +471,7 @@ T_(TCP "receive") void *tcpReceive(Socket *s) {
 static __attribute__((noinline)) void acceptAll(Flow *f) {
 	int aside, wrong = 0;
 	u32 handle;
-	// bindTo may have closed it.
+	// sweep may have closed it.
 	while (wrong < 100 && f->s->guests && !isLeft(f->s)) {
 		int r = doorAccept(f->s->id);
 		if (r > 0) {
