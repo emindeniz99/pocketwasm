@@ -241,7 +241,7 @@ Limit: out of steps
 
 - **All customers together** can take the number of customers times 16 MB, when all call at once. If that is too much, let a second `SemaphoreSlim` hold the calls of all.
 - **To switch a customer off,** take them out of the dictionary, or put a `Customer` with another module in; use a `ConcurrentDictionary` then. A call that runs keeps the module that it began with. Count the traps of a customer, if one that always fails is to go by itself.
-- **A plugin that asks servers** needs the class `WasiHttp`, which is not in this program. Write a list into `HttpRules.Hosts` then: at first it is `"*"`, and a customer could ask what only your own network should reach.
+- **A plugin that asks servers** needs the class `WasiHttp`, which is not in this program. Write a list into `HttpRules.Hosts` then: at first it is `"*"`, and a customer could ask what only your own network should reach. And numbers, for at first there are none: `RequestsAtOnce = 4, RequestsInMinute = 30, BytesSent = 16000, BytesReceived = 1000000, BytesHeld = 4000000`.
 - **Read a plugin when it is uploaded:** `new Module(file)` throws a `WasmTrap` for a wrong one. A file made for it can take 44 times its size in memory, so limit the size, and what it may take: `new Module(file, true, 16 << 20)`.
 - **A function that waits,** for a database say: `Pending later = c.Later();` in the function, `later.Done(result)` from any thread, and in the loop `if (call.IsWaiting) await Task.Delay(1); else await Task.Yield();`. [More](use.md#calls-over-many-frames)
 

@@ -849,3 +849,78 @@ sockets3: a list of the program lies over what the plugin keeps
 components/app.h
 < static u8 *grow(u32 pages) { firstRoom();
 > static u8 *grow(u32 pages) {
+
+the component: the app goes to the background and the files of a plugin stay in memory
+unity/Components/WasmBehaviour.cs
+< SaveFiles(false);
+> ;
+
+the component: each version of a plugin has another folder
+unity/Components/WasmBehaviour.cs
+< ModuleName.Split('.')[0]
+> ModuleName
+
+the component: a plugin's own file system is not looked for
+unity/Components/WasmBehaviour.cs
+< byte[] its = module.Section("files.wasm");
+> byte[] its = null;
+
+the component: a module that opens no files has some on the device
+unity/Components/WasmBehaviour.cs
+< if (!opens || FolderMegabytes <= 0)
+> if (FolderMegabytes <= 0)
+
+the component: how much a plugin may keep is not handed over
+unity/Components/WasmBehaviour.cs
+< services.MaxBytes = (long)FolderMegabytes << 20;
+> ;
+
+the component: how deep a module may go is not handed over
+unity/Components/WasmBehaviour.cs
+< limits.Depth = Depth;
+> ;
+
+the component: a plugin that ends keeps its files open
+unity/Components/WasmBehaviour.cs
+< if (isOver) services.Close(); else services.Flush();
+> services.Flush();
+
+a whole answer in pieces: the program sees its head before its end
+PocketWasm/WasiHttp.cs
+< return one.InPieces || one.IsOver ? one.Status : 0;
+> return one.Status;
+
+a whole answer in pieces: an error keeps the room of what came
+PocketWasm/WasiHttp.cs
+< LetGo(one); one.Headers = new byte[0];
+> one.Headers = new byte[0];
+
+a whole answer in pieces: its pieces are not counted together
+PocketWasm/WasiHttp.cs
+< more.Length > rules.BytesReceived - one.Length
+> more.Length > rules.BytesReceived
+
+a whole answer in pieces: the network waits for a program that reads only at the end
+PocketWasm/WasiHttp.cs
+< (one.InPieces ? one.Length : 0)
+> one.Length
+
+a whole answer in pieces: one that stops in the middle never ends
+PocketWasm/WasiHttp.cs
+< (one.Length == 0 || !one.InPieces)
+> one.Length == 0
+
+a whole answer in pieces: the time of all of it counts
+PocketWasm/WasiHttp.cs
+< one.Pause = request.Seconds;
+> one.Pause = 0;
+
+requests: no limit is a limit
+PocketWasm/WasiHttp.cs
+< public int RequestsAtOnce = NoLimit,
+> public int RequestsAtOnce = 4,
+
+requests: what waits has no end
+PocketWasm/WasiHttp.cs
+< public int BytesHeld = 32000000;
+> public int BytesHeld = NoLimit;
