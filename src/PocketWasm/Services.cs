@@ -37,7 +37,7 @@ namespace PocketWasm
         /// <summary>The time in nanoseconds since 1970. Without it, the clock of the system.</summary>
         public Func<long> Now;
 
-        /// <summary>Lets the program sleep for so many nanoseconds. With <c>call.Later()</c> the program pauses until the game says <c>Done()</c>. Without it a sleep ends at once, because nothing here may hold up the game.</summary>
+        /// <summary>Lets the program sleep for so many nanoseconds, in your way: with <c>call.Later()</c> it pauses until the game says <c>Done()</c>. Without it a call that <see cref="Function.Begin"/> made waits by itself, and its <see cref="Execution.Run"/> does nothing until the time is over. In any other call a sleep ends at once, for nothing here may hold up the game.</summary>
         public Action<Call, long> Sleep;
 
         /// <summary>Gives functions of your own in the place of those here, each time a module gets them: plugins/files/RealFolder.cs, or files from a pack of your game.</summary>
@@ -58,7 +58,12 @@ namespace PocketWasm
             imports.Add("app", "sleep", "l:", c =>
             {
                 c.Spend(1000);
-                Sleep?.Invoke(c, c.Long(0));
+                if (Sleep != null)
+                    Sleep(c, c.Long(0));
+#if !WASM_NO_PAUSE
+                else
+                    c.Sleep(c.Long(0));
+#endif
                 return 0;
             });
             // What a later plugin asks for, and this app has not.

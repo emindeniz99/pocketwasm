@@ -175,7 +175,7 @@ services.Close();
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
-A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. A program in Go looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: give it one. To let a program sleep, give one and use `Begin`:
+**A program that sleeps** waits by itself in a call that `Begin` made, and your game goes on. In any other call a sleep ends at once, for nothing may hold up the game. A program in Go then looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: run it with `Begin`. Give a `Sleep` when the time is another one, such as in a game that stands still:
 
 ```csharp
 services.Sleep = (call, nanoseconds) => { Pending later = call.Later(); After(nanoseconds, () => later.Done()); };

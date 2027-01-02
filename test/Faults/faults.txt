@@ -892,8 +892,8 @@ Instance.cs
 
 a program sleeps and nobody hears
 Services.cs
-< Sleep?.Invoke(c, c.Long(0));
-> 
+< Sleep(c, c.Long(0));
+> ;
 
 a number of a C# function without a signature is a function of the store
 Store.cs

@@ -27,7 +27,7 @@ services.Close();
 - Each new, renamed, removed or closed file writes the whole index. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
 - There is no network, and there are no other programs to start.
 
-`Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Later(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
+A program that sleeps waits by itself when it runs with `program.Begin("_start")`, and the game goes on. With `Services.Run` or `Call` a sleep ends at once. `Sleep` of the services puts your own way in its place.
 
 A saved state does not hold open files. Save between two runs, or when the program has closed its files.
 

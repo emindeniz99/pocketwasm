@@ -90,7 +90,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 | `time` | `i:l` | nanoseconds since 1970 (0), or since some moment and never going back (1) |
 | `random` | `ii:` | fills a place with random bytes |
 | `exit` | `i:` | ends the program with a number |
-| `sleep` | `l:` | the game goes on for so many nanoseconds |
+| `sleep` | `l:` | the plugin waits for so many nanoseconds, and the game goes on. In a call that cannot wait, such as `Call` of the component or `app_event`, it ends at once |
 | `move` | `iiiil:i` | reads or writes a stream or a file: 0, 1 and 2 are input, output and errors |
 | `kind`, `note`, `close` | `i:i`, `il:l`, `ii:i` | what an open number is, a number that the program keeps with it, and its end |
 | `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files`, which is [the tick *Files for programs*](../unity/settings.md#files-of-a-program), and the game gave a folder. Without it: "no such file" |

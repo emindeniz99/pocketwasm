@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 
 namespace PocketWasm
@@ -98,6 +99,13 @@ namespace PocketWasm
         public Pending Later()
         {
             return store.Wait(type, at);
+        }
+
+        // Waits for so many nanoseconds, where the call can wait.
+        internal void Sleep(long time)
+        {
+            if (time > 0 && store.CanStop)
+                Later().Ends = Stopwatch.GetTimestamp() + (long)(Math.Min(time / 1e9, 1e6) * Stopwatch.Frequency);
         }
 #endif
 
