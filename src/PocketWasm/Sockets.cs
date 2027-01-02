@@ -1,5 +1,5 @@
 // TCP and UDP for plugins, over System.Net.Sockets of .NET. The plugin sockets3.wasm makes wasi:sockets of it. Never in WebGL, for a browser has no sockets.
-#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -239,7 +239,7 @@ namespace PocketWasm
             );
             if (family == 6)
                 s.DualMode = false;
-            // The largest packet of UDP.
+            // More than the largest packet of UDP, so that the system refuses one that was cut to this.
             piece = piece ?? new byte[65536];
             return Put(new One { Socket = Ours(s, isTcp), IsStream = isTcp });
         }
@@ -371,8 +371,6 @@ namespace PocketWasm
             IPEndPoint to = c.Int(4) != 0 ? At(c, 3) : null;
             if (one.Error != 0)
                 return one.Error;
-            if (!one.IsStream && length > count)
-                return -(int)SocketError.MessageSize;
             c.Spend(count >> 2);
             c.Memory.Read(c.Int(1), count).CopyTo(piece);
             if (to != null)
@@ -457,12 +455,8 @@ namespace PocketWasm
                     for (int i = 0; Hosts != null && i < Hosts.Length; i++)
                     {
                         string port = Port(Hosts[i], one.Name);
-                        if (port == null || known.Contains(its + port))
-                            continue;
-                        // The oldest goes: whoever gives the names must not make the list long.
-                        if (known.Count == 256)
-                            known.RemoveAt(0);
-                        known.Add(its + port);
+                        if (port != null && !known.Contains(its + port))
+                            known.Add(its + port);
                     }
                 }
                 one.Found = all.ToArray();
@@ -510,11 +504,13 @@ namespace PocketWasm
         {
             if (c.Int(i + 1) != 6 && c.Int(i + 1) != 22)
                 throw new WasmTrap(TrapKind.Trap, "an address has 6 or 22 bytes");
-            ReadOnlySpan<byte> a = c.Bytes(i);
+            byte[] a = c.Bytes(i).ToArray(),
+                its = new byte[a.Length == 6 ? 4 : 16];
+            Array.Copy(a, 2, its, 0, its.Length);
             return new IPEndPoint(
                 a.Length == 6
-                    ? new IPAddress(a.Slice(2))
-                    : new IPAddress(a.Slice(2, 16), (uint)(a[18] << 24 | a[19] << 16 | a[20] << 8 | a[21])),
+                    ? new IPAddress(its)
+                    : new IPAddress(its, (uint)(a[18] << 24 | a[19] << 16 | a[20] << 8 | a[21])),
                 a[0] << 8 | a[1]
             );
         }
@@ -546,13 +542,18 @@ namespace PocketWasm
 
         // ---- settings
 
-        // Each has a number in .NET. Those of 2, 3 and 4 came with .NET Core 3, and Unity's library does not have them: an error.
+        // Each has a number in .NET. Those of 2, 3 and 4 came with .NET Core 3, and Unity's library does not have them, nor 5 for version 6: an error.
         static readonly ushort[] Names = { 8, 3, 17, 16, 4, 0x1001, 0x1002, 32 };
 
         int Setting(Socket s, int which, int value)
         {
             if (which < 1 || which > Names.Length)
                 return -(int)SocketError.ProtocolOption;
+#if ENABLE_MONO
+            // Mono writes a line into the log for each of these.
+            if (which > 1 && which < 5)
+                return -(int)SocketError.ProtocolOption;
+#endif
             bool isSix = s.AddressFamily == AddressFamily.InterNetworkV6;
             SocketOptionLevel level =
                 which == 5 ? (isSix ? SocketOptionLevel.IPv6 : SocketOptionLevel.IP)

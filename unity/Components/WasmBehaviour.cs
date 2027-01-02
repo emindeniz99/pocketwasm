@@ -65,9 +65,9 @@ namespace PocketWasm
         [Tooltip("For Url: a file that is larger is an error")]
         public float MaxDownloadMegabytes = 64;
 
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
         [Tooltip(
-            "The servers that the module may ask by itself, over wasi:http. *: any, over https. http://*: any without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
+            "The servers that the module may ask by itself, over wasi:http or with a connection of its own. *: any, over https or a connection. http://*: any over http without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
         public string[] Servers = { "*" };
 #endif
@@ -140,6 +140,10 @@ namespace PocketWasm
         public readonly WasiHttp Http;
         UnityHttp net;
 #endif
+#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+        /// <summary>The connections of the module, to those of <see cref="Servers"/>. They end with the module.</summary>
+        public readonly Sockets Sockets = new Sockets();
+#endif
 #endif
 
         public WasmBehaviour()
@@ -152,6 +156,9 @@ namespace PocketWasm
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http = new WasiHttp(HttpRules, (q, answer) => Net().Send(q, answer));
             Http.AddTo(imports);
+#endif
+#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+            Sockets.AddTo(imports);
 #endif
 #endif
         }
@@ -865,6 +872,9 @@ namespace PocketWasm
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
 #endif
+#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+            Sockets.Clear();
+#endif
 #if !WASM_NO_URL
             var request = download;
             download = null;
@@ -1180,15 +1190,16 @@ namespace PocketWasm
                     break;
                 }
 #endif
-            Http.Refused = why =>
-            {
-                if (HasLine(why.Length))
-                    Warn("the module may not send this: " + Listed(why));
-            };
+            Http.Refused = Refuse;
             // Before Started, where a game gives it a key. A module that comes another way, with Make, gets it at its first request.
             foreach (string one in next.Module.ImportNames)
                 if (one == "http")
                     Net();
+#endif
+#if !WASM_NO_SOCKETS && !UNITY_WEBGL
+            Sockets.Clear();
+            Sockets.Hosts = Servers;
+            Sockets.Refused = Refuse;
 #endif
 #endif
 #if !WASM_NO_STACKS
@@ -1220,6 +1231,9 @@ namespace PocketWasm
 #endif
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
+#endif
+#if !WASM_NO_SERVICES && !WASM_NO_SOCKETS && !UNITY_WEBGL
+            Sockets.Update();
 #endif
 #if !WASM_NO_URL && (!UNITY_WEBGL || UNITY_EDITOR)
             // Not in WebGL, where nobody has tried when the first byte is told.
@@ -1471,7 +1485,13 @@ namespace PocketWasm
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
-#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+#if !WASM_NO_SERVICES && (!WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL || !WASM_NO_SOCKETS && !UNITY_WEBGL)
+        void Refuse(string why)
+        {
+            if (HasLine(why.Length))
+                Warn("the module may not send this: " + Listed(why));
+        }
+
         // Where the list stands that a server is not on.
         static string Listed(string why)
         {

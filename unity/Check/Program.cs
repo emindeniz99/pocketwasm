@@ -183,6 +183,7 @@ static class Program
                 Alone,
                 Again,
                 Asks,
+                Connects,
                 Disturbed,
                 Happens,
                 Parts,
@@ -1599,6 +1600,92 @@ static class Program
         UnityWebRequest.Server.Remove("https://example.com");
         UnityWebRequest.Server.Remove(url);
         Scene.Clear();
+#endif
+    }
+
+    // A module with a connection of its own, to a server in this program: to those of the field Servers, and it ends with the module.
+    static void Connects()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_PAUSE && !WASM_NO_SOCKETS && !UNITY_WEBGL
+        var server = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        server.Start();
+        int port = ((System.Net.IPEndPoint)server.LocalEndpoint).Port,
+            ended = 0;
+        var echoes = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                for (; ; System.Threading.Interlocked.Increment(ref ended))
+                    using (System.Net.Sockets.Socket one = server.AcceptSocket())
+                    {
+                        var b = new byte[10];
+                        for (int count; (count = one.Receive(b)) > 0; )
+                            one.Send(b, 0, count, System.Net.Sockets.SocketFlags.None);
+                    }
+            }
+            catch (System.Net.Sockets.SocketException) { }
+        })
+        {
+            IsBackground = true,
+        };
+        echoes.Start();
+        // Frames until this is so, or for some seconds.
+        void Until(Func<bool> done)
+        {
+            for (int i = 0; i < 3000 && !done(); i++)
+            {
+                Frames(1);
+                System.Threading.Thread.Sleep(1);
+            }
+        }
+        WasmBehaviour Talks(string[] servers, out string came)
+        {
+            WasmBehaviour b = Make("connects");
+            if (servers != null)
+                b.Servers = servers;
+            string said = null;
+            b.Started += x =>
+                x.Begin("talk", (call, error) => said = error != null ? error.Message : call.Result + "", port);
+            Until(() => said != null);
+            came = said + " " + Lines();
+            return b;
+        }
+        foreach (string way in new[] { "gone", "anew" })
+        {
+            WasmBehaviour b = Talks(null, out string came);
+            Is("a module connects by itself", came, "4 ");
+            int before = System.Threading.Volatile.Read(ref ended);
+            if (way == "gone")
+                UnityEngine.Object.Destroy(b.gameObject);
+            else
+                b.Load();
+            Until(() => System.Threading.Volatile.Read(ref ended) > before);
+            Is("its connection ends with it, " + way, System.Threading.Volatile.Read(ref ended) - before, 1);
+            // The one that began anew has talked again.
+            if (way == "anew")
+                UnityEngine.Object.Destroy(b.gameObject);
+            Frames(1);
+            Lines();
+        }
+        Talks(new[] { "127.0.0.1:" + port }, out string listed);
+        Is("to one of the list", listed, "4 ");
+        string no = "-10013 Warning: WebAssembly: connects: the module may not send this: the server 127.0.0.1:" + port;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        no += ". Servers of the component does not have it: write its name there, or * for any";
+#endif
+        foreach (string[] servers in new[] { new string[0], new[] { "api.example.com", "https://127.0.0.1" } })
+        {
+            Talks(servers, out string refused);
+            Is("to one that is not on the list", refused, no);
+        }
+        server.Stop();
+        Scene.Clear();
+#elif !WASM_NO_SERVICES && !WASM_NO_PAUSE
+        WasmBehaviour b = Make("connects");
+        string said = "";
+        b.Started += x => x.Begin("talk", (call, error) => said = call.Result + "", 80);
+        Frames(3);
+        Is("a game without sockets", said + " " + Lines(), "-52 ");
 #endif
     }
 
@@ -3222,7 +3309,7 @@ static class Program
     static void Page()
     {
         const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_SOCKETS";
         // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
         Directory.CreateDirectory("ProjectSettings");
         Func<bool, string> begins = isTiny =>

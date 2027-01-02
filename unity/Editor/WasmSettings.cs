@@ -187,6 +187,17 @@ namespace PocketWasm.Editor
                 Without =
                     "a program that opens or makes a file gets \"No such file or directory\", and C# that uses Folder does not compile. No download brings files later",
             },
+            // Against the rule above it is not in Tiny, though nobody misses it before the release: most of it is .NET's own code, more than half of what all of Tiny adds.
+            new Part
+            {
+                Name = "Sockets",
+                Symbol = "WASM_NO_SOCKETS",
+                Needs = "WASM_NO_SERVICES",
+                Text =
+                    "connections of a plugin's own over TCP and UDP, and the names of servers: for a protocol that is not HTTP, or messages that come by themselves. The field Servers of the component says to whom. Never in WebGL, for a browser has none",
+                Without =
+                    "a plugin that opens a connection hears that there are none, for good: no download brings them later",
+            },
             new Part
             {
                 Name = "Calls of a trap",
