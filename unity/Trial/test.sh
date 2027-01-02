@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test.sh [il2cpp]: the part known-faults of the trial on .NET, with StandIn.cs in the place of Unity. First with known.txt as it is, where all has to be right. Then with lines that are wrong in each of the ways, and each has to be found: a fault that is gone, one that is new, a check without a line, a line without a check, and the versions. Half a minute, and nothing of Unity. KEEP=1: the folder with the reports stays.
+# test.sh [il2cpp]: the part known-faults of the trial on .NET, with StandIn.cs in the place of Unity. First with known.txt as it is, where all has to be right. Then with lines that are wrong in each of the ways, and each has to be found: a fault that is gone, one that is new, a check without a line, a line without a check, and the versions. A minute, and nothing of Unity. KEEP=1: the folder with the reports stays.
 # il2cpp: only the part itself, as a program of Unity's il2cpp for Linux, whose class library is the one of phones. It prints the report. It needs what bench/README.md says, and two minutes.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d)"; trap '[ -n "${KEEP:-}" ] || rm -rf "$out"' EXIT; code=0
@@ -12,20 +12,20 @@ else
   app=(dotnet "$out/app/StandIn.dll")
 fi
 mkdir "$out/work"; "$here/certificate.sh" "$out/work"
-# Each case runs beside the others, in a folder of its own, for a run waits more than it works.
+# The first one runs alone, for it looks at times. The others say only what becomes of a line, so they run beside each other, each in a folder of its own.
 run() { # CASE KNOWN [NAME=VALUE...]
   local at="$out/$1"; mkdir -p "$at/project/Assets/StreamingAssets"
   KNOWN="$2" python3 "$here/files.py" faults "$out/work" test "$at/project"
-  (cd "$at" && env "${@:3}" timeout 120 "${app[@]}" "$at/project" > log.txt 2>&1) & all+=($!)
+  (cd "$at" && env "${@:3}" timeout 120 "${app[@]}" "$at/project" > log.txt 2>&1) &
 }
 # has CASE WHAT PATTERN: whether its report has such a line.
 has() { local r="$out/$1/persistent/trial/report.txt"; if grep -qE -- "$3" "$r" 2> /dev/null; then echo "right: $2"; else echo "WRONG: $2"; grep -hE "fault|END|rror" "$r" "$out/$1/log.txt" | head -40; code=1; fi; }
-known="$here/known.txt"; all=()
+known="$here/known.txt"
 # with CASE SED...: known.txt with a change.
 with() { sed "${@:2}" "$known" > "$out/$1.txt"; }
 
-run same "$known"
-if [ "${1:-}" = il2cpp ]; then wait "${all[0]}" || true; cat "$out/same/persistent/trial/report.txt" || cat "$out/same/log.txt"; has same "known.txt holds with il2cpp" '^END: 1 parts right, 0 wrong'; exit $code; fi
+run same "$known"; wait
+if [ "${1:-}" = il2cpp ]; then cat "$out/same/persistent/trial/report.txt" || cat "$out/same/log.txt"; has same "known.txt holds with il2cpp" '^END: 1 parts right, 0 wrong'; exit $code; fi
 with gone 's/^zeros | .*/zeros | .NET/'; run gone "$out/gone.txt"
 with new 's/^header-empty | .*/header-empty | Android/'; run new "$out/new.txt"
 with lines '/^round | /d'; echo "nobody-looks | Android" >> "$out/lines.txt"; run lines "$out/lines.txt"
@@ -43,7 +43,7 @@ phone "another system" "Android" NEWS 6000.7.2f1 "iOS 27.2.1"
 phone "until a version of the system" "iOS to 27" "as known" 6000.7.2f1 "iPadOS 27.2.1"
 phone "behind it" "iOS to 27" NEWS 6000.7.2f1 "iOS 28.0"
 phone "Android's words" "Android from 14 to 14" "as known" 6000.7.2f1 "Android OS 14 \/ API-34"
-for one in "${all[@]}"; do wait "$one" || true; done
+wait
 
 has same "known.txt holds on .NET" '^END: 1 parts right, 0 wrong'
 lines=$(grep -E '^[a-z0-9-]+ \| ' "$known" | grep -vc '| by hand')

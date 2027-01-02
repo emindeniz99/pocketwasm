@@ -1,4 +1,4 @@
-// Builds the app from the command line: Unity -batchmode -quit -projectPath PROJECT -executeMethod TrialBuild.Android (or TrialBuild.Ios). It writes PROJECT/trial.apk or the Xcode project PROJECT/trial-ios.
+// Builds the app from the command line: Unity -batchmode -quit -projectPath PROJECT -executeMethod TrialBuild.Android (or TrialBuild.Ios, TrialBuild.Simulator). It writes PROJECT/trial.apk or the Xcode project PROJECT/trial-ios or trial-simulator.
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -22,7 +22,19 @@ public static class TrialBuild
     {
         PlayerSettings.iOS.targetOSVersionString = "15.0";
         PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+        PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
         Build(BuildTarget.iOS, NamedBuildTarget.iOS, "trial-ios");
+    }
+
+    public static void Simulator()
+    {
+        PlayerSettings.iOS.targetOSVersionString = "15.0";
+        PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+#if UNITY_2022_3_OR_NEWER
+        // 2021.3 makes an app for Intel alone, and there is no such simulator for iOS 27.
+        PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+#endif
+        Build(BuildTarget.iOS, NamedBuildTarget.iOS, "trial-simulator");
     }
 
     static void Build(BuildTarget target, NamedBuildTarget named, string to)

@@ -38,7 +38,8 @@ if part core; then
   else echo "NOT TRIED lower-file: pnpm --dir tools/scripts install --frozen-lockfile, and cargo"; fi
   start grows "$here/grows.sh"
   # unity/Trial/check.sh needs Unity's files, which GitHub does not have, and twice its stand-in for Unity did not compile any more before somebody saw it. This part needs none of them.
-  start trial-compiles dotnet build "$here/../unity/Trial/StandIn.csproj" -c Release -v q -nologo -clp:NoSummary
+  # test.sh compiles it, and looks for the faults of others: each in known.txt has its check, and each that goes or comes is found.
+  start trial-compiles "$here/../unity/Trial/test.sh"; start phones python3 "$here/../unity/Trial/phones_test.py"
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"
   start research python3 "$here/../tools/research.py" -check
