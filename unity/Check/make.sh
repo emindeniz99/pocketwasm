@@ -25,6 +25,24 @@ wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func 
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)
   (func (export "solve") (param i32) (result i32) (local $i i32) loop local.get $i i32.const 1 i32.add local.tee $i local.get 0 i32.ne br_if 0 end local.get $i))'
+# One that keeps a byte in a file: keep leaves the file open, shut closes it, kept reads what a new look finds, fill makes it so long. And the same with the file system in its own file, as publish.mjs puts it there.
+wasm-tools parse -o "$out/keeps.wasm" - <<< '(module (import "app" "open" (func $open (param i32 i32 i32 i32) (result i32))) (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "app" "close" (func $close (param i32 i32) (result i32))) (memory 20) (data (i32.const 0) "save") (global $file (mut i32) (i32.const -1))
+  (func $ready (result i32) (if (i32.lt_s (global.get $file) (i32.const 0)) (then (global.set $file (call $open (i32.const 3) (i32.const 0) (i32.const 4) (i32.const 49))))) (global.get $file))
+  (func (export "keep") (param i32) (result i32) (i32.store8 (i32.const 100) (local.get 0)) (if (i32.lt_s (call $ready) (i32.const 0)) (then (return (global.get $file)))) (call $move (global.get $file) (i32.const 100) (i32.const 1) (i32.const 1) (i64.const 0)))
+  (func (export "fill") (param i32) (result i32) (if (i32.lt_s (call $ready) (i32.const 0)) (then (return (global.get $file)))) (call $move (global.get $file) (i32.const 100) (local.get 0) (i32.const 1) (i64.const 0)))
+  (func (export "shut") (result i32) (call $close (global.get $file) (i32.const -1)) (global.set $file (i32.const -1)))
+  (func (export "kept") (result i32) (local $f i32) (local $r i32) (local.set $f (call $open (i32.const 3) (i32.const 0) (i32.const 4) (i32.const 16))) (if (i32.lt_s (local.get $f) (i32.const 0)) (then (return (local.get $f)))) (local.set $r (call $move (local.get $f) (i32.const 200) (i32.const 1) (i32.const 0) (i64.const 0))) (drop (call $close (local.get $f) (i32.const -1))) (if (result i32) (i32.eq (local.get $r) (i32.const 1)) (then (i32.load8_u (i32.const 200))) (else (local.get $r)))))'
+cp "$here/../../plugins/files/files.wasm" "$out/"; python3 - "$out" <<'P'
+import sys
+def leb(n): return bytes([n]) if n < 128 else bytes([n & 127 | 128]) + leb(n >> 7)
+o = sys.argv[1]; body = leb(10) + b"files.wasm" + open(o + "/files.wasm", "rb").read()
+open(o + "/keeps-own.wasm", "wb").write(open(o + "/keeps.wasm", "rb").read() + b"\0" + leb(len(body)) + body)
+P
+# One that sleeps: when somebody asks, at its start, in each frame, and when the app goes to the background. And one that calls itself so often.
+wasm-tools parse -o "$out/rests.wasm" - <<< '(module (import "app" "sleep" (func $sleep (param i64))) (global $frames (mut i32) (i32.const 0)) (global $heard (mut i32) (i32.const 0)) (func (export "nap") (param i64) (result i32) (call $sleep (local.get 0)) (i32.const 1)) (func (export "start") (call $sleep (i64.const 50000000)))
+  (func $one (export "frame") (global.set $frames (i32.add (global.get $frames) (i32.const 1)))) (func (export "slow") (call $sleep (i64.const 20000000)) (call $one)) (func (export "frames") (result i32) (global.get $frames)) (func (export "heard") (result i32) (global.get $heard))
+  (func (export "app_event") (param i32) (call $sleep (i64.const 3600000000000)) (global.set $heard (i32.add (global.get $heard) (local.get 0)))))'
+wasm-tools parse -o "$out/deep.wasm" - <<< '(module (func $f (export "deep") (param i32) (result i32) (if (result i32) (local.get 0) (then (i32.add (call $f (i32.sub (local.get 0) (i32.const 1))) (i32.const 1))) (else (i32.const 0)))) (func (export "down") (drop (call $f (i32.const 9000)))))'
 # One that hears what happens to the app, and tells the game. mode 1: it breaks then; 2: it never ends; 3: it asks the game for another module. A frame and "work" go around so many times.
 wasm-tools parse -o "$out/hears.wasm" - <<< '(module (import "game" "heard" (func $heard (param i32))) (import "game" "ask" (func $ask (result i32))) (import "game" "again" (func $again)) (global $mode (mut i32) (i32.const 0)) (global $rounds (mut i32) (i32.const 1)) (global $turns (mut i32) (i32.const 0))
   (func $go (param i32) (loop $l (global.set $turns (i32.add (global.get $turns) (i32.const 1))) (br_if $l (local.tee 0 (i32.sub (local.get 0) (i32.const 1))))))

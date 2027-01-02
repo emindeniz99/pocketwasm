@@ -52,8 +52,29 @@ namespace PocketWasm
         /// <summary>Gives a module the functions.</summary>
         public Imports AddTo(Imports imports)
         {
-            if (!HasFiles(imports))
-                Alone(imports);
+#if !WASM_NO_FILES
+            // Here it says what is missing, and not in the first call.
+            if (Files != null || Folder != null)
+                System();
+            int number = ++programs;
+            Action ended = () => Own(".left", null, null, number);
+#endif
+            // Without a file system: which stream a number is, or -1, and what the program keeps with it.
+            var streams = new[] { 0, 1, 2 };
+            var notes = new long[3];
+            string[] all = Functions.Split(' ');
+            for (int i = 0; i < all.Length; i += 2)
+            {
+                int what = i / 2;
+                string name = all[i];
+                imports.Add("app", name, all[i + 1], c =>
+#if !WASM_NO_FILES
+                    // In the call, for the component of Unity knows only then whether its module brings one.
+                    Files != null ? Ask(c, what, name, number, ended) :
+#endif
+                        Answer(c, what, streams, notes)
+                );
+            }
             // By itself, because the game may answer it later. sleep(nanoseconds)
             imports.Add("app", "sleep", "l:", c =>
             {
@@ -73,19 +94,6 @@ namespace PocketWasm
         }
 
         // Without a file system: texts, time, random bytes, the end and the three streams. No other number is open, and the libraries of C and Rust make "no such file" of that.
-        void Alone(Imports imports)
-        {
-            // Which stream a number is, or -1, and what the program keeps with it.
-            var streams = new[] { 0, 1, 2 };
-            var notes = new long[3];
-            string[] all = Functions.Split(' ');
-            for (int i = 0; i < all.Length; i += 2)
-            {
-                int what = i / 2;
-                imports.Add("app", all[i], all[i + 1], c => Answer(c, what, streams, notes));
-            }
-        }
-
         // The numbers of Functions. files.c says what each one takes, and answers the same.
         long Answer(Call c, int what, int[] streams, long[] notes)
         {

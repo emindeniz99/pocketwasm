@@ -1084,21 +1084,65 @@ static partial class Program
                 what
             );
 
+        // Three that share a folder of the device, two of them with a label of their own.
+        string place = New();
+        var labelled = new Services[3];
+        for (int i = 0; i < 3; i++)
+        {
+            labelled[i] = new Services
+            {
+                Files = system,
+                Folder = place,
+                Label =
+                    i == 0 ? "-shop"
+                    : i == 1 ? "-race"
+                    : "",
+            };
+            labelled[i].WriteFile("save", Text_(i + ""));
+        }
+        string all = Has(labelled[0]) + Has(labelled[1]) + Has(labelled[2]);
+        Check(all == "save=0 save=1 save=2 ", "three in one folder: " + all);
+        Check(labelled[0].Delete() && labelled[0].Delete(), "one of them is deleted");
+        Check(Has(labelled[0]) == "" && Has(labelled[1]) == "save=1 ", "that one alone");
+        labelled[0].WriteFile("new", Text_("3"));
+        foreach (Services its in labelled)
+            its.Close();
+        Check(
+            Disk(place)
+                == "files-race.0 files-race.1 files-race.2 files-shop.0 files-shop.1 files-shop.2 files.0 files.1 files.2",
+            "their names: " + Disk(place)
+        );
+        labelled[2] = new Services
+        {
+            Files = system,
+            Folder = place,
+            Label = "-shop",
+        };
+        Check(Has(labelled[2]) == "new=3 ", "it went on with an empty folder, and the next start has that");
+        labelled[2].Close();
+
         // Another program has the index at the start.
         string held = New();
         var game = new Services { Files = system, Folder = held };
         game.WriteFile("save", Text_("1"));
         game.Close();
         var late = new App(game);
+        string told = "";
+        game.Refused = why => told = why;
         foreach (string held_ in Three.Split(' '))
             using (new FileStream(Path.Combine(held, held_), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 Check(late.Open("save", Reads) < 0 && late["kind", 3] < 0, held_ + " that nobody can read");
+                Check(
+                    told.StartsWith("the files in " + held) && told.Contains(held_),
+                    "and the game hears why: " + told
+                );
+                told = "";
                 Check(EndOf(() => game.FileNames()) == "IOException", "the game hears of it");
                 Check(EndOf(() => game.WriteFile("save", Text_("2"))) == "IOException", "and writes nothing");
                 game.Close();
             }
-        Check(Has(game) == "save=1 " && late.Open("save", Reads) > 0, "and it is read when it is free");
+        Check(Has(game) == "save=1 " && late.Open("save", Reads) > 0 && told == "", "and it is read when it is free");
         Check(Disk(held) == Three, "nothing of it counts as damaged: " + Disk(held));
         game.Close();
         var nowhere = new Services { Files = system, Folder = Path.Combine(held, "none") };
@@ -2413,6 +2457,21 @@ static partial class Program
         Check(!run.Run(1000000), "still asleep");
         later.Done();
         Check(run.Run(1000000) && run.Result == 0 && sleeper.Memory.ReadInt(200) == 1, "it wakes up");
+        // A game that says nothing about it: a call that may wait does so, and any other goes on at once.
+        sleeper = new Services { Files = system }.Start(new Module(b.Bytes()), plugin);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        run = sleeper.Begin("go");
+        bool waits = !run.Run(1000000) && run.IsWaiting && !run.Run(1000000);
+        while (!run.Run(1000000) && watch.ElapsedMilliseconds < 5000)
+            System.Threading.Thread.Sleep(1);
+        Check(
+            waits && run.IsDone && run.Result == 0 && watch.Elapsed.TotalMilliseconds >= 5,
+            "it sleeps by itself: " + watch.ElapsedMilliseconds
+        );
+        watch.Restart();
+        for (int i = 0; i < 1000; i++)
+            sleeper.Call("go");
+        Check(watch.ElapsedMilliseconds < 4000, "a call that cannot wait: " + watch.ElapsedMilliseconds);
 #endif
     }
 

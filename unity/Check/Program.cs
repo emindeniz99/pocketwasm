@@ -181,6 +181,9 @@ static class Program
 #endif
                 Prints,
                 Alone,
+                Keeps,
+                Deep,
+                Rests,
                 Again,
                 Asks,
                 Connects,
@@ -1317,7 +1320,7 @@ static class Program
             Lines(),
             "Error: WebAssembly: nofile: could not call _start: Exit: the program ended itself with 1"
                 + Field(
-                    " | Warning: WebAssembly: nofile: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    " | Warning: WebAssembly: nofile: did it want a file? It has no file system. settings.md of the package, Files of a program, says how to give it one"
                 )
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1359,7 +1362,7 @@ static class Program
             Lines(),
             "Warning: ends: two | ends: three | Error: WebAssembly: ends: could not call file: Exit: the program ended itself with 1"
                 + Field(
-                    " | Warning: WebAssembly: ends: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    " | Warning: WebAssembly: ends: did it want a file? It has no file system. settings.md of the package, Files of a program, says how to give it one"
                 )
         );
         // A trap has nothing to do with a file, and a game with a Make knows what it gives.
@@ -1387,6 +1390,334 @@ static class Program
         Make("ends", "", "long");
         Frames(1);
         Is("a line without an end is cut", Lines().Split('|').Length, 2);
+#endif
+    }
+
+    // A folder for each plugin, from the component: what stays, what a kill loses, who has which, and what the Console says when it does not work.
+    static void Keeps()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+        string[] on(string name) =>
+            Directory.GetFiles("persistent", name + ".*").Select(Path.GetFileName).OrderBy(x => x).ToArray();
+        WasmBehaviour plugin(string asset, Action<WasmBehaviour> with = null)
+        {
+            WasmBehaviour one = Make(asset);
+            with?.Invoke(one);
+            Frames(2);
+            return one;
+        }
+        void end(WasmBehaviour one)
+        {
+            UnityEngine.Object.Destroy(one.gameObject);
+            Frames(1);
+        }
+        void lose(WasmBehaviour one)
+        {
+            const BindingFlags inside = BindingFlags.Instance | BindingFlags.NonPublic;
+            object services = typeof(WasmBehaviour).GetField("services", inside).GetValue(one);
+            foreach (FileStream file in (FileStream[])typeof(Services).GetField("disk", inside).GetValue(services))
+                file?.Dispose();
+        }
+        // The system ends the app without a word, and lets go of its files.
+        void kill()
+        {
+            foreach (WasmBehaviour one in Scene.All.OfType<WasmBehaviour>())
+                lose(one);
+            Scene.Clear();
+        }
+        // Of the folder, which is no open number then, and of the file in it.
+        const int noFolder = -8,
+            noFile = -44;
+
+        // One with no file system, as nobody gave the module.
+        WasmBehaviour b = plugin("keeps");
+        Is(
+            "no file system",
+            b.Call("keep", 1) + " " + b.Call("kept") + " " + on("files-*").Length,
+            noFolder + " " + noFolder + " 0"
+        );
+        end(b);
+        // It brings one. Nobody wrote a line of C# for it.
+        b = plugin("keeps-own");
+        Is("an empty folder", b.Call("kept"), noFile);
+        Is("it writes", b.Call("keep", 7) + " " + b.Call("shut"), "1 0");
+        end(b);
+        b = plugin("keeps-own");
+        Is("the next start has it", b.Call("kept"), 7);
+        Is("on the device", string.Join(" ", on("files-*")), "files-keeps-own.0 files-keeps-own.1 files-keeps-own.2");
+        // What it closed outlives a kill, and what it wrote without that only when the app went to the background before. 0: the new file is there, and empty.
+        kill();
+        b = plugin("keeps-own");
+        Is("killed after it closed the file", b.Call("kept"), 7);
+        b.DeleteFiles();
+        b.Call("keep", 8);
+        kill();
+        b = plugin("keeps-own");
+        Is("killed in the front", b.Call("kept"), 0);
+        b.DeleteFiles();
+        b.Call("keep", 9);
+        Scene.Return(true);
+        kill();
+        b = plugin("keeps-own");
+        Is("killed in the background", b.Call("kept"), 9);
+        b.Call("keep", 10);
+        end(b);
+        b = plugin("keeps-own");
+        Is("a scene that ends closes it", b.Call("kept"), 10);
+        b.Call("keep", 11);
+        Loads(b);
+        Is("and so does another start", b.Call("kept"), 11);
+
+        // A second one of the same plugin at the same time has no files, and the Console says so.
+        Lines();
+        WasmBehaviour second = plugin("keeps-own");
+        long got = second.Call("kept");
+        Frames(1);
+        string says = Lines();
+        Is("two at once", got < 0 && got != noFolder && got != noFile, true);
+        Is(
+            "and the Console says it",
+            says.Split('|').Length
+                + " "
+                + says.StartsWith("Warning: WebAssembly: keeps-own: the files in ")
+                + " "
+                + says.Contains("files-keeps-own."),
+            "1 True True"
+        );
+        Is("the first one goes on", b.Call("kept"), 11);
+        end(second);
+        second = plugin("keeps-own", x => x.FolderName = "Another One");
+        Is("with a name of its own", second.Call("kept") + " " + on("files-another-one").Length, noFile + " 3");
+        end(second);
+
+        // The game or the player deletes it, while it runs and when it does not.
+        b.Call("keep", 12);
+        Is(
+            "deleted while it runs",
+            b.DeleteFiles() + " " + on("files-keeps-own").Length + " " + b.Call("kept"),
+            "True 0 " + noFile
+        );
+        Is("what it had open is closed", b.Call("keep", 13) < 0 && b.Call("shut") < 0, true);
+        Is("and it goes on", b.Call("keep", 13), 1);
+        end(b);
+        void fresh()
+        {
+            foreach (string one in on("files-*"))
+                File.Delete("persistent/" + one);
+        }
+        fresh();
+        b = plugin("keeps-own");
+        Is("deleted when it does not run", b.Call("kept"), noFile);
+        end(b);
+        fresh();
+
+        // The file system of the game, and a name for each way.
+        File.Copy(Path.Combine(modules, "files.wasm"), "Assets/files.wasm", true);
+        var system = (WasmFile)Import("Assets/files.wasm");
+        void named(string what, string wanted, Action<WasmBehaviour> with)
+        {
+            b = plugin("keeps", x =>
+            {
+                x.Files = system;
+                with(x);
+            });
+            Is(
+                what,
+                b.Call("keep", 1) + " " + string.Join(" ", on("files-*")),
+                "1 " + wanted + ".0 " + wanted + ".1 " + wanted + ".2"
+            );
+            end(b);
+            fresh();
+        }
+        named("the name of the asset", "files-keeps", x => { });
+        named("a name that the game gives", "files-my-saves-2", x => x.FolderName = "My_Saves{2");
+        foreach (string file in new[] { "shop.2.wasm", "Shop.3.wasm" })
+        {
+            File.Copy(Path.Combine(modules, "keeps.wasm"), "persistent/" + file, true);
+            named("the same for each version: " + file, "files-shop", x =>
+            {
+                x.Source = WasmSource.File;
+                x.Place = file;
+            });
+            File.Delete("persistent/" + file);
+        }
+        named("the name that it is signed for", "files-event", x => x.SignedName = "event");
+
+        // How much, and none.
+        b = plugin("keeps-own", x => x.FolderMegabytes = 1);
+        Is("a megabyte", b.Call("fill", 900000) + " " + b.Call("fill", 1100000), "900000 -51");
+        end(b);
+        fresh();
+        b = plugin("keeps-own", x => x.FolderMegabytes = 0);
+        Is("none", b.Call("kept") + " " + on("files-keeps-own").Length, noFolder + " 0");
+        end(b);
+        // A module that opens no files makes none, also when the game has a file system.
+        b = Make("leaves", "", "_start");
+        b.Files = system;
+        Frames(1);
+        Is("one that only prints", on("files-*").Length, 0);
+        end(b);
+
+        // A device that refuses: the plugin hears an error, the game goes on, and one line says why.
+        Lines();
+        Directory.CreateDirectory("persistent/files-keeps-own.0");
+        b = plugin("keeps-own");
+        Is("a device that refuses", b.Call("keep", 1) < 0, true);
+        Frames(1);
+        Is("says why", Lines().StartsWith("Warning: WebAssembly: keeps-own: the files in "), true);
+        b.LinesPerFrame = 0;
+        b.Call("keep", 1);
+        Is("no more lines than the component allows", Lines(), "");
+        Is("nor can it be deleted", b.DeleteFiles(), false);
+        end(b);
+        Directory.Delete("persistent/files-keeps-own.0");
+        // It refuses when the app goes: the game hears it in the Console, and nothing else ends.
+        b = plugin("keeps-own");
+        b.Call("keep", 1);
+        lose(b);
+        Lines();
+        Scene.Return(true);
+        Is(
+            "what does not get there",
+            Lines().StartsWith("Warning: WebAssembly: keeps-own: what it wrote is not on the disk: "),
+            true
+        );
+        end(b);
+        // A program that has files and ends with an error did not look for a file system.
+        b = Make("ends", "", "file");
+        b.Files = system;
+        Frames(1);
+        Is("no hint for one that has files", Lines().Contains("did it want a file"), false);
+        end(b);
+        Lines();
+        fresh();
+#endif
+    }
+
+    // How deep a module may go into itself: the numbers of the component.
+    static void Deep()
+    {
+        string into(int calls, Action<WasmBehaviour> with)
+        {
+            WasmBehaviour b = Make("deep");
+            with(b);
+            Frames(1);
+            try
+            {
+                return b.Call("deep", calls) + "";
+            }
+            catch (WasmTrap e)
+            {
+                return e.Message;
+            }
+        }
+        const string no = "call stack exhausted";
+        Is("as deep as at first", into(8000, b => { }) + " " + into(9000, b => { }), "8000 " + no);
+        Is("the game allows more", into(300000, b => (b.Depth, b.Registers) = (400000, 4000000)), "300000");
+        Is(
+            "one of the two alone",
+            into(300000, b => b.Depth = 400000) + ", " + into(300000, b => b.Registers = 4000000),
+            no + ", " + no
+        );
+        Is("less", into(100, b => b.Depth = 50), no);
+        Is("more steps than a number can have", into(100, b => b.MillionSteps = 1e13f), 100);
+        Lines();
+        Make("deep", "", "down");
+        Frames(1);
+        Is(
+            "what the Console says",
+            Lines().Split('\n')[0],
+            "Error: WebAssembly: deep: could not call down: Limit: "
+                + no
+                + Field(
+                    ". Look for a function that calls itself without an end. If there is none, raise Depth and Registers of the component"
+                )
+        );
+        Is(
+            "it counts as memory",
+            into(300000, b => (b.Depth, b.Registers, b.MemoryMegabytes) = (1 << 30, 1 << 30, 2))
+                .Contains("Limits.Bytes"),
+            true
+        );
+        Lines();
+    }
+
+    // app.sleep: the plugin waits and the game goes on, and where a call cannot wait it ends at once.
+    static void Rests()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_PAUSE
+        const long ms = 1000000;
+        var watch = new Stopwatch();
+        int until(Func<bool> done)
+        {
+            int count = 0;
+            for (; !done() && watch.Elapsed.TotalSeconds < 20; count++)
+            {
+                Scene.Frame();
+                System.Threading.Thread.Sleep(1);
+            }
+            return count;
+        }
+        WasmBehaviour b = Make("rests", "frame");
+        Frames(2);
+        long before = b.Call("frames"),
+            first = 0,
+            second = 0;
+        watch.Restart();
+        b.Begin("nap", (call, error) => first = watch.ElapsedMilliseconds, 60 * ms);
+        b.Begin("nap", (call, error) => second = watch.ElapsedMilliseconds, 20 * ms);
+        int frames = until(() => first > 0 && second > 0);
+        Is("two sleep, as long as they said", first >= 55 && second >= 15 && first < 5000, true);
+        Is("the game goes on meanwhile", frames > 5 && b.Call("frames") - before > 5, true);
+        watch.Restart();
+        Is("a call that cannot wait", b.Call("nap", 3600000 * ms) + " " + (watch.ElapsedMilliseconds < 1000), "1 True");
+        bool isDone = false;
+        b.Begin("nap", (call, error) => isDone = error == null, 0);
+        b.Begin("nap", (call, error) => isDone &= error == null, -5);
+        Frames(1);
+        Is("no time is no wait", isDone, true);
+        // What hears of the app cannot wait either: the system gives it a moment.
+        watch.Restart();
+        Scene.Return(true);
+        Scene.Return(false);
+        Is("nor when the app goes", b.Call("heard") + " " + (watch.ElapsedMilliseconds < 1000), "3 True");
+        // Its end, in the middle of a sleep.
+        string end = "";
+        b.Begin("nap", (call, error) => end += error?.Message, 3600000 * ms);
+        Frames(2);
+        Loads(b);
+        Frames(2);
+        Is(
+            "one that sleeps and starts anew",
+            end + " " + (b.Call("frames") > 0) + Lines(),
+            "rests is loaded anew True"
+        );
+        end = "";
+        b.Begin("nap", (call, error) => end += error?.Message, 3600000 * ms);
+        Frames(2);
+        UnityEngine.Object.Destroy(b.gameObject);
+        Frames(2);
+        Is("one that sleeps and ends", end + Lines(), "rests is gone");
+        // In the function of each frame, and at the start when that may take frames.
+        b = Make("rests", "slow");
+        Frames(1);
+        watch.Restart();
+        frames = until(() => b.Call("frames") >= 3);
+        Is("each frame sleeps 20 ms", frames > 3 && watch.ElapsedMilliseconds >= 35, true);
+        UnityEngine.Object.Destroy(b.gameObject);
+        foreach (float each in new[] { 0, 2f })
+        {
+            b = Make("rests", "", "start");
+            b.StartMillisecondsPerFrame = each;
+            bool hasStarted = false;
+            b.Started += x => hasStarted = true;
+            watch.Restart();
+            until(() => hasStarted);
+            Is("a start that sleeps, " + each, watch.ElapsedMilliseconds >= 40, each > 0);
+            UnityEngine.Object.Destroy(b.gameObject);
+            Scene.Frame();
+        }
+        Is("without a word", Lines(), "");
 #endif
     }
 
@@ -1710,6 +2041,7 @@ static class Program
 #if !WASM_NO_HTTP && !WASM_NO_URL
         UnityWebRequest.Server["https://api.example.com/gold"] = System.Text.Encoding.UTF8.GetBytes("12 gold\n");
         UnityWebRequest.Cookies.Clear();
+        // Cookies go before the request, when its head is there, and at the end.
         Is(
             "a module asks a server of the list",
             gold(new[] { "other.example.com", "api.example.com" })
@@ -1719,7 +2051,7 @@ static class Program
                 + UnityWebRequest.LastRedirects
                 + " | "
                 + string.Join(" ", UnityWebRequest.Cookies),
-            "200 asks: 12 gold | x-a: b | 0 | api.example.com api.example.com"
+            "200 asks: 12 gold | x-a: b | 0 | api.example.com api.example.com api.example.com"
         );
         // A component that nobody touched asks any server, and one from a scene of before keeps its empty list.
         WasmBehaviour fresh = Make("asks");

@@ -890,6 +890,36 @@ Instance.cs
 < if (pass == 0) continue;
 > 
 
+a program that sleeps by itself goes on at once
+Services.cs
+< c.Sleep(c.Long(0));
+> ;
+
+a sleep never ends
+Pause.cs
+< if (Ends != 0 && Stopwatch.GetTimestamp() >= Ends)
+> if (false)
+
+a sleep in a call that cannot wait is a trap
+Imports.cs
+< if (time > 0 && store.CanStop)
+> if (time > 0)
+
+two programs in one folder of the device have the same files
+ServicesFiles.cs
+< "/files" + Label + "."
+> "/files" + "."
+
+files that are deleted stay
+ServicesFiles.cs
+< isGone &= KeptFile.Delete(Path(i));
+> ;
+
+nobody hears that the device refuses a program its files
+ServicesFiles.cs
+< Refused?.Invoke(Why(began));
+> ;
+
 a program sleeps and nobody hears
 Services.cs
 < Sleep(c, c.Long(0));
@@ -2224,8 +2254,8 @@ Instance.cs
 
 calls for files cost nothing
 ServicesFiles.cs
-< int cost = i < 8 ? 0 : 5000;
-> int cost = 0;
+< c.Spend(what < 4 ? 0 : 5000);
+> ;
 
 a program has all steps for its files
 ServicesFiles.cs
@@ -2998,9 +3028,9 @@ Imports.cs
 > its != null && !items.ContainsKey("?" + wanted.Module) ? (items
 
 the name of a section goes on behind it, before the signature
-Loader.cs
-< r.End = end;
-> 
+Reader.cs
+< End = end; if (id == 0 && Name() == name)
+> if (id == 0 && Name() == name)
 
 a part of the names has more than its length
 Trace.cs
