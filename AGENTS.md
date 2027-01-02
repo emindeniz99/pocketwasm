@@ -20,6 +20,7 @@ Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what i
 - After a change of the main loop, `Store.Run` in `Interpreter.cs`, run `tools/twice.py`: phones have the loop that it makes. `tools/checks.py` stops when you forgot.
 - The official tests decide what is right. A test that fails for a reason stands in `test/Spec/known.txt` with that reason.
 - Each branch of Tiny, the core that a game gets at first, is taken by a test. `test/coverage.sh` names those that are not, in two minutes: write the test, take the code away when nobody can get there, or say in `test/Coverage/why.txt` why it stays.
+- A fault of Unity, Android or iOS that we work around gets a line in `unity/Trial/known.txt` and a check in `Faults.cs`. A fault of ours that only a phone showed gets a test on Linux: [how](unity/MAC.md#the-faults-of-others). `unity/Trial/phones.py` runs all of it on a Mac with phones.
 - A test goes only when `test/Faults/table.py` shows that others notice what it notices, and after a look at what it was written for.
 - Each behaviour has a test that fails when it breaks: plant the fault and look, and add it to `test/Faults/faults.txt`, or to `faults-converter.txt` there for `plugins/components/join`.
 - The official tests, engines and Unity's files are downloaded into `~/.cache`, never committed. Nothing that holds Unity's code may be published.

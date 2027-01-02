@@ -55,7 +55,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 
 For the maintainer. Nobody can take back a version that others have.
 
-1. `LONG=1 test/check.sh` and `test/check.sh sizes languages`, and the app of `unity/Trial` on a phone.
+1. `LONG=1 test/check.sh` and `test/check.sh sizes languages`, and on a Mac with phones [`unity/Trial/phones.py`](../unity/MAC.md#one-command): no part wrong, and no news among the faults of others.
 2. In `CHANGELOG.md` *Unreleased* becomes `## 0.1.0 - 2027-01-31`, with the day. `unity/package.json` has the same number. `git grep -n "no release\|no package yet" -- '*.md'` finds the sentences that are no longer true.
 3. `test/Later/run.sh freeze 0.1.0`, as below.
 4. `tools/release/release.sh try OUT` makes all files and uses them as somebody who installs them. `test/check.sh core` does it too.

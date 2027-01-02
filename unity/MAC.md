@@ -4,7 +4,21 @@ Six things: an app that tries the engine on a phone by itself, a short list for 
 
 ## The app that tries everything
 
-[Trial](Trial) has 24 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, and how deep the stack goes. It needs no hand.
+[Trial](Trial) has 25 parts: the official tests in three ways, WASI 0.1, 0.2 and 0.3, HTTP over `UnityWebRequest`, sockets with a server in the app itself, files while the app dies, saved starts, the five events, frame times, speed, the engines for scripts, what a start consists of, how deep the stack goes, and [the faults of others](#the-faults-of-others). It needs no hand.
+
+### One command
+
+```sh
+unity/Trial/phones.py look       # which Unity, which phones and simulator are here, what is missing and how to get it
+unity/Trial/phones.py            # all of them: the newest Unity of each line, on each device
+unity/Trial/phones.py known android 6000.3 6000.7.1f1       # a minute for each: only the faults of others, on these
+```
+
+It makes the project, builds, runs and ends with one table: the version and the device, what was right and wrong, and the faults of others that are there, gone or new. It asks nothing while it runs, builds only what changed, and goes on when one of them fails. The simulator is one of its own, *wasm-trial*. `phones.py -help` has all words, and `dry` prints what it would do. **No Mac has run it yet:** [its test](Trial/phones_test.py) has programs that stand for adb, Xcode and Unity.
+
+Below is the same by hand.
+
+### By hand
 
 **1. Build.** You need [what the tests need](../CONTRIBUTING.md#a-change), and ninja and `llvm-size`, which `brew install ninja llvm` brings. `make.sh` says what is missing.
 
@@ -57,6 +71,16 @@ These lines are new knowledge, whatever they say. Write them into `docs/research
 A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on there and nowhere else.
 
 `unity/Trial/check.sh` runs the same app on Linux without Unity, with a stand-in for the engine. All parts are right there. So look first at the phone when one is wrong.
+
+### The faults of others
+
+Some things that Unity, Android and iOS do wrong we can only work around. [known.txt](Trial/known.txt) has them: where each was seen, and what we do about it. **The part `known-faults` looks for each, and is wrong in both directions:** when one is gone that the file expects on this system and version, and when one is there where the file has none. So a new version of Unity says by itself what it repaired and what it broke. Nothing of PocketWasm is in these checks.
+
+1. **A new fault:** write a small check in [Faults.cs](Trial/Faults.cs). When nothing small can look, the line says *by hand*.
+2. Give it a line in `known.txt`, with what was measured and not what you expect, and what we do about it.
+3. `unity/Trial/test.sh` tries the file on .NET in a minute, and `test.sh il2cpp` with Unity's class library in three. Then `phones.py known`.
+4. **One is gone:** end its line there with `to`. What we do about it stays for as long as we support a version that has it.
+5. **Was it ours?** Then it needs a test that fails when it comes back. [phone.c](../test/Sockets/phone.c) does on Linux what the sockets of phones do.
 
 ## What an eye has to judge
 
