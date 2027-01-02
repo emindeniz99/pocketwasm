@@ -10,11 +10,12 @@
 | iPad | a send after a reset said that the connection is shut down (-10058) | that is how Apple's systems call it | it says a reset (-10054) as everywhere, when the plugin did not shut it down itself |
 | iPad | a packet of UDP with 65,507 bytes did not go | Apple's systems send 9,216 bytes before one asks for more room | each socket for UDP asks for 64 KB |
 | iPad, with that room | a packet above 65,507 bytes was taken and lost | the system says nothing | we refuse it ourselves, on each system: 65,507 bytes, or 65,527 with IPv6 |
+| iPad, 3 of 4 runs with 6000.7 and 2 of 5 with 6000.3 | a Rust program that listens ended with "cannot have concurrent operations active on a future/stream" | in the plugin for sockets: wasm-tools 1.264 made one function of two, one that waits and one that does not. It happens each time when a guest knocks before the program is in `accept()`, and the iPad is fast enough for that | the plugin asks in one way only, a test chooses the order by a seed, and the build refuses a plugin with both ways |
 | both | the converter's programs for sockets ended with "unknown import" | the trial did not give them the plugin | it does |
 
 `ready` on a socket that nobody connected, and `accept` on one that does not listen, say 0 and -1 on the iPad and an error elsewhere. Both are answers that the door allows, and the plugin for WASI knows itself what it connected.
 
-With 6000.7 both devices then had 643 of 643 checks right, and the Rust program too. The longest call was 2.5 ms on the iPad and 9.8 ms on the Moto.
+With 6000.7 both devices then had 643 of 643 checks right. The longest call was 2.5 ms on the iPad and 9.8 ms on the Moto.
 
 ## Unity's and Apple's: we cannot repair them
 
@@ -22,17 +23,16 @@ With 6000.7 both devices then had 643 of 643 checks right, and the Rust program 
 |---|---|---|
 | each version on both | the status and the headers come only with the first byte of the body | the server writes a line at once, such as `: hello` |
 | iPad with 6000.3 | small pieces are held back until the end, without a `Content-Type` and with `text/plain`. At once with `text/event-stream`, `application/json`, `application/x-ndjson`, `application/octet-stream`, `text/html`, or with `X-Content-Type-Options: nosniff` | the server says what it sends |
+| iPad with 6000.3 | an answer in chunks that breaks off has the result `Success`, no error, and 4 of its 8 bytes. With 6000.7 and on the Moto it is a `ConnectionError`. By Unity's notes iOS went from Apple's network code to curl with 6000.5 | the server says the length, or the program looks for an end |
 | Unity 6 on Android, from 6000.7 on iOS too | while an answer stays open, other requests to the same server go one after the other, over HTTP/1.1 | HTTP/2, or a line of C#: [two requests in one frame](2027-01-02-two-requests-in-one-frame.md) |
 
-[The guide](../components.md#ask-a-server) says all three.
+[The guide](../components.md#ask-a-server) says all four.
 
 An answer that says nothing for 70 seconds stayed open on both, and the first line of one was there after 0.01 to 0.02 seconds.
 
 ## Open
 
-- **iPad with 6000.3, 2 of 5 runs:** the Rust program for sockets ended with "cannot have concurrent operations active on a future/stream". With 6000.7 it was right each time. Whose fault it is, is being looked for.
 - **Seen once each, with 6000.3:** "the other way is open" was wrong on the iPad, and on the Moto a server that reads slowly never made the sending wait. The second may be our test, which hopes for a small buffer of the system.
-- **An answer in chunks that breaks off in the middle** looks like a whole one on the iPad with 6000.3. On the Moto it is an error, as it has to be. Up to 6000.4 Unity uses Apple's network code there, and from 6000.5 on curl.
 - The app in the background while an answer is open was not tried yet.
 
 ## What we take from it
