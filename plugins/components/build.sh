@@ -23,6 +23,9 @@ for one in keep: keep += re.findall(r"include (\w+);", re.search(r"(?ms)^world %
 open(sys.argv[3], "w").write(re.sub(r"(?ms)^world (?!(?:%s) )\w+ \{.*?^\}\n" % "|".join(keep), "", text))
 P
 clang -I "$here" --target=wasm32 -mbulk-memory -mmultivalue -Os -nostdlib -ffreestanding -Wall -Werror -Wno-unused-function -Wl,--no-entry -Wl,--export-table -Wl,-z,stack-size=8192 -Wl,--strip-all ${FLAGS:-} -o "$work/core.wasm" "$here/$source.c"
+# wasm-tools 1.264 makes one function of the two, and the first one says whether both wait.
+twice="$(wasm-tools print "$work/core.wasm" | sed -nE 's/^ *\(import "([^"]*)" "(\[async-lower\])?(\[(stream|future)-(read|write)-[^"]*)".*/\1 \3/p' | sort | uniq -d)"
+[ -z "$twice" ] || { echo "WRONG: $source.c asks for this once with [async-lower] and once without: $twice" >&2; exit 1; }
 wasm-tools component embed --world "$which" "$work/wit" "$work/core.wasm" -o "$work/embedded.wasm"
 wasm-tools component new "$work/embedded.wasm" -o "$2"
 wasm-tools strip --all "$2" -o "$2"
