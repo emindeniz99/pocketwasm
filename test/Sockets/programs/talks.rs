@@ -3,6 +3,16 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::time::Duration;
 
+// How a call to a place ends where nobody listens. The system may give the caller the place that it calls, which was free a moment ago: then it talks to itself, and calls again.
+fn nobody(at: std::net::SocketAddr) -> std::io::ErrorKind {
+    loop {
+        match TcpStream::connect(at) {
+            Err(e) => return e.kind(),
+            Ok(s) => assert_eq!(s.local_addr().unwrap(), at, "somebody listens there"),
+        }
+    }
+}
+
 fn main() -> std::io::Result<()> {
     let places: Vec<String> = std::env::args().collect();
     let (tcp, udp) = (&places[1], &places[2]);
@@ -39,8 +49,9 @@ fn main() -> std::io::Result<()> {
         s.write_all(letter.as_bytes())?;
         println!("{what}: {:?}", s.read(&mut [0; 9]).map_err(|e| e.kind()));
     }
-    let nobody = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
-    println!("nobody listens: {:?}", TcpStream::connect(nobody).unwrap_err().kind());
+    // The listener goes at the end of this line.
+    let at = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
+    println!("nobody listens: {:?}", nobody(at));
     println!("no such name: {}", TcpStream::connect("nobody.invalid:80").unwrap_err().to_string().starts_with("failed to lookup"));
 
     let listens = TcpListener::bind("127.0.0.1:0")?;
@@ -68,7 +79,7 @@ fn main() -> std::io::Result<()> {
         let (at, _guest) = (listens.local_addr()?, TcpStream::connect(listens.local_addr()?)?);
         std::thread::sleep(Duration::from_millis(300));
         drop(listens);
-        println!("closed: {:?}", TcpStream::connect(at).unwrap_err().kind());
+        println!("closed: {:?}", nobody(at));
         TcpListener::bind("127.0.0.1:0")?
     };
 

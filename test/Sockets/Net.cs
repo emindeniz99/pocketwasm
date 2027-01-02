@@ -162,6 +162,13 @@ sealed class Net
         Post_(one.Other, new byte[0]);
     }
 
+    // Mono cannot look into a span.
+    static int PortOf(Call c)
+    {
+        byte[] to = c.Bytes(1).ToArray();
+        return to[0] << 8 | to[1];
+    }
+
     int Answer(Call c, string name)
     {
         if (name == "open")
@@ -173,7 +180,7 @@ sealed class Net
         switch (name)
         {
             case "bind":
-                one.Port = c.Bytes(1)[0] << 8 | c.Bytes(1)[1];
+                one.Port = PortOf(c);
                 if (one.Port == 0)
                     one.Port = port++;
                 return 0;
@@ -185,7 +192,7 @@ sealed class Net
                 c.Memory.Write(c.Int(2), new byte[] { (byte)(its >> 8), (byte)its, 127, 0, 0, 1 });
                 return 6;
             case "connect":
-                int to = c.Bytes(1)[0] << 8 | c.Bytes(1)[1];
+                int to = PortOf(c);
                 one.Port = port++;
                 One host = open.Find(x => x != null && x.Listens && x.Port == to);
                 one.IsConnecting = true;

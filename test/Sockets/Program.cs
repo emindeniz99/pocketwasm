@@ -380,8 +380,9 @@ static class Program
         Call("bind", none, 0, Put(0, Here(0)));
         Call("address", none, 0, 0, 22);
         at = door.Memory.Read(0, 6).ToArray();
-        Call("close", none);
+        // It keeps the place. Else the system may give it to the one that calls, which then talks to itself.
         Is("nobody listens there", Connect(at), -10061);
+        Call("close", none);
 
         s = Connect(Here(server.Tcp));
         Send(s, "G");
