@@ -32,8 +32,13 @@ static partial class Program
         {
             // The head goes alone, and then a line for each /go.
             case "/steps":
+#if UNITY_5_3_OR_NEWER
+                // But Unity tells of a head only with the first byte behind it, so there the first line goes with it.
+                return Line("one") && Until() && Line("two") && Until() && Line("three") && Until() ? 1 : 2;
+#else
                 write(new byte[0]);
                 return Until() && Line("one") && Until() && Line("two") && Until() && Line("three") ? 1 : 2;
+#endif
             // Server-sent events, for the example in docs/components.md: one that says nothing, one in two pieces, and two in one.
             case "/":
                 return Line(": hi") && Text("data: Ada 340\n\ndata: Gra") && Text("ce 290\n\ndata:Alan 15\n\n") ? 1 : 2;
